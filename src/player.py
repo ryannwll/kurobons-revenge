@@ -12,6 +12,10 @@ class Player:
         y = (row * TILE_SIZE) + margin
 
         #
+        self.start_x = x
+        self.start_y = y
+
+        #
         self.rect = pygame.Rect(x, y, size, size)
         self.speed = PLAYER_SPEED
 
@@ -41,7 +45,10 @@ class Player:
                     if self.rect.colliderect(wall_rect):
                         return True
         return False
-
+#
+    def reset(self):
+        self.rect.x = self.start_x
+        self.rect.y = self.start_y
 #
     def handle_input(self, LEVEL_GRID):
         keys = pygame.key.get_pressed()
