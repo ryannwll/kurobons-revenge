@@ -3,10 +3,15 @@
 TILE_SIZE = 48
 COLS = 13
 ROWS = 11
+
+HUD_HEIGHT = 48
+GAME_HEIGHT = ROWS * TILE_SIZE
+
 WIDTH = COLS * TILE_SIZE
-HEIGHT = ROWS * TILE_SIZE
+HEIGHT = GAME_HEIGHT + HUD_HEIGHT
+
 FPS = 60
-TITLE = "Kurobon's Revenge - alpha 0.4"
+TITLE = "Kurobon's Revenge - alpha 0.5"
 
 # Pallet Color
 
@@ -40,3 +45,24 @@ MAX_SPEED_LIMIT = 9
 
 # Exit settings
 EXIT_COLOR = (80, 180, 255)
+
+# Power-up Congifs
+POWERUP_DROP_CHANCE = 0.35
+POWERUP_COLORS = {
+    "bomb": (60 ,130 ,255),
+    "fire": (255, 90, 50),
+    "speed": (80, 230, 120)
+}
+POWERUP_BORDER_COLOR = (255, 255, 255)
+
+# HUD Settings
+
+HUD_HEIGHT = 48
+HUD_BG_COLOR = (22, 22, 30)
+HUD_TEXT_COLOR = (240, 240, 245)
+HUD_ACCENT_COLOR = (80, 180, 255)
+
+# Enemy settings
+
+ENEMY_COLOR = (220, 60, 140)
+ENEMY_SPEED = 1.8
