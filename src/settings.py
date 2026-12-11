@@ -6,7 +6,7 @@ ROWS = 11
 WIDTH = COLS * TILE_SIZE
 HEIGHT = ROWS * TILE_SIZE
 FPS = 60
-TITLE = "Kurobon's Revenge = v0.1"
+TITLE = "Kurobon's Revenge - alpha 0.4"
 
 # Pallet Color
 
@@ -14,5 +14,29 @@ BACKGROUND_COLOR = (25, 25, 30)
 WALL_COLOR = (100, 100, 115)
 GRID_COLOR = (45, 45, 52)
 
+
 PLAYER_COLOR = (70, 210, 255)
 PLAYER_SPEED = 4
+
+# Bomb Configs
+BOMB_COLOR = (255, 20, 20)
+BOMB_FUSE_TIME = 3000
+BOMB_RANGE = 1
+EXPLOSION_COLOR = (255, 200, 50)
+EXPLOSION_DURATION = 1000
+
+# Blocks Configs
+SOFT_BLOCK_COLOR = (160, 95, 55)
+
+# Player base stats
+INITIAL_BOMBS = 1
+INITIAL_FIRE = 1
+INITIAL_SPEED = 1
+
+# Max stats
+MAX_BOMBS_LIMIT = 9
+MAX_FIRE_LIMIT = 9
+MAX_SPEED_LIMIT = 9
+
+# Exit settings
+EXIT_COLOR = (80, 180, 255)
