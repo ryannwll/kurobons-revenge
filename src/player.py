@@ -3,7 +3,7 @@
 import os
 import random
 import pygame
-from src.louies import LouieMount
+from src.louies import LouieMount, PIXEL_SCALE
 from src.difficulty import GameRules
 from src.settings import (
     INITIAL_BOMBS,
@@ -20,8 +20,8 @@ from src.settings import (
 DEFAULT_CHARACTER = "black"  # Kurobon (black_sheet.png)
 SPRITE_CELL = 32
 SPRITE_SRC_W = 24
-SPRITE_PAD_X = 4  # Centraliza os 24px dentro dos 32px ((32 - 24) // 2 = 4)
-SPRITE_SCALE = 3
+SPRITE_PAD_X = 7
+SPRITE_SCALE = PIXEL_SCALE
 BUBBLE_SCALE = 2
 SLEEP_STAGE_FRAMES = 20
 
@@ -37,6 +37,7 @@ ZZZ_STEP_RATE = 0.04
 ZZZ_STAGES = ("z", "zZ", "zZz", "Zzz")
 
 TILE_EXIT = 3
+RIDING_EMOTES = ("win", "sleep", "breakdance")
 
 
 class Player:
@@ -116,13 +117,18 @@ class Player:
         sheet = pygame.image.load(sprite_path).convert_alpha()
         out_size = SPRITE_CELL * SPRITE_SCALE
 
-        def get_frame(col: int, row: int, flip_x: bool = False, crop_bottom: int = 0) -> pygame.Surface:
-            src_h = SPRITE_CELL - crop_bottom
-            src = pygame.Rect(col * SPRITE_CELL, row * SPRITE_CELL, SPRITE_SRC_W, src_h)
+        def get_frame(
+            col: int,
+            row: int,
+            flip_x: bool = False,
+            src_w: int = SPRITE_SRC_W,
+            pad_x: int = SPRITE_PAD_X,
+        ) -> pygame.Surface:
+            src = pygame.Rect(col * SPRITE_CELL, row * SPRITE_CELL, src_w, SPRITE_CELL)
             if src.right > sheet.get_width() or src.bottom > sheet.get_height():
                 return pygame.Surface((out_size, out_size), pygame.SRCALPHA)
             frame = pygame.Surface((SPRITE_CELL, SPRITE_CELL), pygame.SRCALPHA)
-            frame.blit(sheet, (SPRITE_PAD_X, crop_bottom), src)
+            frame.blit(sheet, (pad_x, 0), src)
             frame = pygame.transform.scale(frame, (out_size, out_size))
             if flip_x:
                 frame = pygame.transform.flip(frame, True, False)
@@ -148,20 +154,49 @@ class Player:
                 ],
             }
 
-        def riding_set(down_r: int, up_r: int, side_r: int, flip_right: bool = True) -> dict:
-            # Frames de montaria: tronco/cabeca encaixados na sela (sem pernas soltas)
-            return {
-                "down": [get_frame(0, down_r, crop_bottom=7), get_frame(0, down_r, crop_bottom=8)],
-                "up": [get_frame(0, up_r, crop_bottom=7), get_frame(0, up_r, crop_bottom=8)],
-                "left": [get_frame(0, side_r, crop_bottom=7), get_frame(0, side_r, crop_bottom=8)],
-                "right": [
-                    get_frame(0, side_r, flip_x=flip_right, crop_bottom=7),
-                    get_frame(0, side_r, flip_x=flip_right, crop_bottom=8),
-                ],
-            }
-
         def bomber_map() -> dict:
-            spin = [get_frame(c, 3) for c in (0, 1, 2, 3, 4, 6, 7)]
+            # Sprites exclusivos do Bomberman sentado montado no Louie (Coluna 5, Linhas 0..2)
+            riding = {
+                "down": [get_frame(5, 0)],
+                "up": [get_frame(5, 1)],
+                "left": [get_frame(5, 2)],
+                "right": [get_frame(5, 2, flip_x=True)],
+            }
+            # Sprites direcionais perdendo o Louie / tomando hit montado (Coluna 4, Linhas 0..2)
+            dismount_hit = {
+                "down": get_frame(4, 0),
+                "up": get_frame(4, 1),
+                "left": get_frame(4, 2),
+                "right": get_frame(4, 2, flip_x=True),
+            }
+            # Comemorando / passando de fase montado no Louie (Linha 4, Cols 4..7)
+            riding_win = [
+                get_frame(4, 4),
+                get_frame(5, 4),
+                get_frame(6, 4),
+                get_frame(7, 4),
+            ]
+            # Vitoria ao passar de fase a pe (Linha 4, Cols 0..2 - circulo vermelho)
+            stage_win = [
+                get_frame(0, 4),
+                get_frame(1, 4),
+                get_frame(2, 4),
+                get_frame(1, 4),
+            ]
+            # Emote antigo do Shift + Cima a pe
+            emote_win = [
+                get_frame(0, 0),
+                get_frame(4, 4),
+                get_frame(0, 0),
+                get_frame(4, 4),
+            ]
+            # Emote a pe da Linha 5, Cols 0..3
+            special_dance = [
+                get_frame(0, 5),
+                get_frame(1, 5, src_w=32, pad_x=7),
+                get_frame(2, 5),
+                get_frame(3, 5),
+            ]
             rings = [
                 get_trim(134, 202, 153, 222, row=6),
                 get_trim(165, 204, 186, 223, row=6),
@@ -175,10 +210,13 @@ class Player:
                 "up": walk(1),
                 "left": walk(2),
                 "right": walk(2, flip_x=True),
-                "riding": riding_set(0, 1, 2, flip_right=True),
+                "riding": riding,
+                "dismount_hit": dismount_hit,
+                "riding_win": riding_win,
+                "stage_win": stage_win,
                 "death": [hurt_a, hurt_b, hurt_a, hurt_b, knocked],
                 "sleep": [get_frame(0, 7), get_frame(1, 7), get_frame(2, 7)],
-                "win": [get_frame(6, 4), get_frame(7, 5), get_frame(8, 5), get_frame(7, 4)],
+                "win": emote_win,
                 "explode": [
                     get_frame(0, 6),
                     get_frame(1, 6),
@@ -188,7 +226,7 @@ class Player:
                 ]
                 + rings
                 + [blank],
-                "breakdance": spin,
+                "breakdance": special_dance,
                 "bubble_y": 40,
             }
 
@@ -198,17 +236,26 @@ class Player:
                 get_trim(133, 140, 154, 159, row=4),
                 get_trim(165, 139, 186, 160, row=4),
             ]
+            win_frames = [get_frame(5, 0), get_frame(0, 5), get_frame(5, 0), get_frame(0, 5)]
             return {
                 "down": walk(0),
                 "up": walk(1),
                 "left": walk(2),
                 "right": walk(3),
                 "riding": {
-                    "down": [get_frame(0, 0, crop_bottom=7), get_frame(0, 0, crop_bottom=8)],
-                    "up": [get_frame(0, 1, crop_bottom=7), get_frame(0, 1, crop_bottom=8)],
-                    "left": [get_frame(0, 2, crop_bottom=7), get_frame(0, 2, crop_bottom=8)],
-                    "right": [get_frame(0, 3, crop_bottom=7), get_frame(0, 3, crop_bottom=8)],
+                    "down": [get_frame(0, 0)],
+                    "up": [get_frame(0, 1)],
+                    "left": [get_frame(0, 2)],
+                    "right": [get_frame(0, 3)],
                 },
+                "dismount_hit": {
+                    "down": get_frame(0, 4),
+                    "up": get_frame(1, 4),
+                    "left": get_frame(2, 4),
+                    "right": get_frame(2, 4, flip_x=True),
+                },
+                "riding_win": win_frames,
+                "stage_win": win_frames,
                 "death": [
                     get_frame(0, 4),
                     get_frame(1, 4),
@@ -217,7 +264,7 @@ class Player:
                     get_frame(2, 5),
                 ],
                 "sleep": [get_frame(0, 0), get_frame(0, 4), get_frame(2, 4)],
-                "win": [get_frame(5, 0), get_frame(0, 5), get_frame(5, 0), get_frame(0, 5)],
+                "win": win_frames,
                 "explode": [get_frame(5, 0), get_frame(2, 4), get_frame(5, 0), get_frame(2, 4)]
                 + rings
                 + [blank],
@@ -248,6 +295,11 @@ class Player:
     @property
     def is_riding(self) -> bool:
         return self.louie is not None and not self.louie.dismounting
+
+    def _can_emote(self) -> bool:
+        if self.louie is None:
+            return True
+        return not (self.louie.dismounting or self.louie.is_busy_action)
 
     @property
     def effective_fire_range(self) -> int:
@@ -286,8 +338,9 @@ class Player:
             return
         if self.louie is not None and not self.louie.dismounting:
             self.louie.trigger_dismount()
-            self.dismount_hop_until = pygame.time.get_ticks() + 260
+            self.dismount_hop_until = pygame.time.get_ticks() + 340
             self.invincible_until = pygame.time.get_ticks() + 1800
+            self.active_emote = None
             return
         if self.has_heart:
             self.has_heart = False
@@ -331,7 +384,12 @@ class Player:
             return
 
         if self.louie is not None:
-            self.louie.update_animation(self.moving)
+            self.louie.update_animation(self.moving, active_emote=self.active_emote)
+            self.louie.update_actions(
+                self,
+                getattr(self, "_last_grid", None),
+                getattr(self, "_last_bombs", None),
+            )
             if self.louie.is_vanish_finished():
                 self.louie = None
             elif self.louie.dashing:
@@ -344,7 +402,7 @@ class Player:
                     if self.x == old_x and self.y == old_y:
                         self.louie.dashing = False
 
-        if self.active_emote and not self.is_riding:
+        if self.active_emote and self._can_emote():
             if self.active_emote == "sleep":
                 self._advance_zzz_timer()
             else:
@@ -391,7 +449,9 @@ class Player:
 
     def _update_victory_animation(self) -> None:
         self.victory_total_frames += 1
-        win_len = len(self.animations["win"]) if self.animations else 4
+        if self.louie is not None and not self.louie.dismounting:
+            self.louie.update_animation(False, active_emote="win")
+        win_len = len(self.animations["stage_win"]) if self.animations else 4
         if self.victory_index < win_len * 2:
             self.victory_timer += VICTORY_STEP_RATE
             if self.victory_timer >= 1.0:
@@ -571,6 +631,7 @@ class Player:
         self.parked_louies.append(parked)
 
         self.louie = None
+        self.active_emote = None
         self.dismount_hop_until = pygame.time.get_ticks() + 260
 
     def handle_input(self, level_grid: list[list[int]], bombs: list) -> None:
@@ -578,6 +639,10 @@ class Player:
         self._last_bombs = bombs
         if self.is_busy:
             return
+        if self.louie is not None and self.louie.is_busy_action:
+            self.moving = False
+            return
+
         keys = pygame.key.get_pressed()
         shift_held = keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
         up = keys[pygame.K_UP] or keys[pygame.K_w]
@@ -585,7 +650,7 @@ class Player:
         left = keys[pygame.K_LEFT] or keys[pygame.K_a]
         right = keys[pygame.K_RIGHT] or keys[pygame.K_d]
 
-        if shift_held and not self.is_riding:
+        if shift_held and self._can_emote():
             self.moving = False
             self.idle_time = 0
             chosen_emote = None
@@ -593,7 +658,7 @@ class Player:
                 chosen_emote = "win"
             elif down:
                 chosen_emote = "sleep"
-            elif left:
+            elif left and not self.is_riding:
                 chosen_emote = "explode"
             elif right:
                 chosen_emote = "breakdance"
@@ -643,35 +708,60 @@ class Player:
             self.anim_timer = 0.0
             self.anim_index = 0
 
-    def _render_zzz_indicator(self, surface: pygame.Surface, sprite_rect: pygame.Rect) -> None:
+    def _render_zzz_indicator(
+        self, surface: pygame.Surface, sprite_rect: pygame.Rect, extra_y: int = 0
+    ) -> None:
         bubbles = self.animations.get("zzz") if self.animations else None
         stages = len(self.animations["sleep"]) if self.animations else 0
         if not bubbles or self.sleep_ticks < SLEEP_STAGE_FRAMES * (stages - 1):
             return
         bubble = bubbles[self.zzz_index % len(bubbles)]
         rise = self.zzz_index * 2
-        bubble_y = self.animations.get("bubble_y", 40)
+        bubble_y = self.animations.get("bubble_y", 40) + extra_y
         pos = bubble.get_rect(midbottom=(sprite_rect.centerx + 16, sprite_rect.top + bubble_y - rise))
         surface.blit(bubble, pos)
 
     def _draw_riding(self, surface: pygame.Surface) -> None:
-        """Render the dedicated mounted state where Louie and rider share one synced pose."""
-        riding_anims = self.animations["riding"]
-        frames = riding_anims[self.direction]
-        rider_sprite = frames[self.louie.anim_index % len(frames)]
+        """Render the mounted state using the dedicated riding sprites on the Louie's saddle."""
+        emote = self.active_emote if self.active_emote in RIDING_EMOTES else None
 
-        saddle_dx, saddle_dy = self.louie.get_saddle_offset(self.direction)
+        if self.winning or emote == "win":
+            win_frames = self.animations["riding_win"]
+            idx = self.victory_index if self.winning else self.anim_index
+            rider_sprite = win_frames[idx % len(win_frames)]
+            facing = "down"
+        elif emote == "explode":
+            exp_frames = self.animations["explode"]
+            rider_sprite = exp_frames[self.anim_index % len(exp_frames)]
+            facing = "down"
+        elif emote == "sleep":
+            frames = self.animations["riding"]["down"]
+            rider_sprite = frames[0]
+            facing = "down"
+        elif emote == "breakdance":
+            dance_dirs = ("down", "left", "up", "right")
+            facing = dance_dirs[self.anim_index % len(dance_dirs)]
+            frames = self.animations["riding"][facing]
+            rider_sprite = frames[0]
+        else:
+            facing = self.direction
+            frames = self.animations["riding"][facing]
+            rider_sprite = frames[self.louie.anim_index % len(frames)]
+
+        saddle_dx, saddle_dy = self.louie.get_saddle_offset(facing)
         rider_rect = rider_sprite.get_rect(
             midbottom=(self.rect.centerx + saddle_dx, self.rect.bottom + saddle_dy)
         )
 
-        # Para cima e para baixo, o corpo/cabeca do Louie fica na frente cobrindo a sela
-        if self.direction in ("up", "down"):
+        if facing == "down" and emote != "explode":
             surface.blit(rider_sprite, rider_rect)
-            self.louie.draw(surface, self.rect, self.direction, self.moving)
+            self.louie.draw(surface, self.rect, facing, self.moving)
         else:
-            self.louie.draw(surface, self.rect, self.direction, self.moving)
+            self.louie.draw(surface, self.rect, facing, self.moving)
             surface.blit(rider_sprite, rider_rect)
+
+        if emote == "sleep":
+            self._render_zzz_indicator(surface, rider_rect)
 
     def draw(self, surface: pygame.Surface) -> None:
         for parked in self.parked_louies:
@@ -681,16 +771,14 @@ class Player:
             pygame.draw.rect(surface, PLAYER_COLOR, self.rect)
             return
 
-        if self.is_invincible and not self.is_busy:
+        if self.is_invincible and not self.is_busy and not self.is_riding:
             if (pygame.time.get_ticks() // 80) % 2 == 0:
                 return
 
-        # Estado 1: Montado no Louie (pipeline proprio)
         if self.is_riding:
             self._draw_riding(surface)
             return
 
-        # Estado 2: A pe (pipeline original intacto)
         is_sleeping = (
             not self.moving and self.idle_time >= IDLE_SLEEP_DELAY_FRAMES
         ) or self.active_emote == "sleep"
@@ -699,7 +787,7 @@ class Player:
             idx = min(self.death_index, len(self.animations["death"]) - 1)
             sprite = self.animations["death"][idx]
         elif self.winning:
-            win_frames = self.animations["win"]
+            win_frames = self.animations["stage_win"]
             sprite = win_frames[self.victory_index % len(win_frames)]
         elif is_sleeping:
             sleep_frames = self.animations["sleep"]
@@ -716,11 +804,12 @@ class Player:
 
         now_ticks = pygame.time.get_ticks()
         if now_ticks < self.dismount_hop_until:
-            progress = 1.0 - ((self.dismount_hop_until - now_ticks) / 260.0)
-            arc = int(20 * (1.0 - (2.0 * progress - 1.0) ** 2))
+            progress = 1.0 - ((self.dismount_hop_until - now_ticks) / 340.0)
+            arc = int(24 * (1.0 - (2.0 * progress - 1.0) ** 2))
             sprite_rect.y -= arc
-            if "win" in self.animations and self.animations["win"]:
-                sprite = self.animations["win"][0]
+            dismount_frames = self.animations.get("dismount_hit", {})
+            if self.direction in dismount_frames:
+                sprite = dismount_frames[self.direction]
 
         if self.louie is not None:
             self.louie.draw(surface, self.rect, self.direction, self.moving)

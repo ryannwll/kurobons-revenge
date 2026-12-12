@@ -8,6 +8,7 @@ from src.difficulty import DIFFICULTY_PRESETS, GameRules, apply_og_mode
 from src.enemy import Enemy
 from src.hud import HUD
 from src.level import Level
+from src.louies import get_next_louie_variant
 from src.player import Player
 from src.settings import (
     BACKGROUND_COLOR,
@@ -131,7 +132,6 @@ def _run_title_menu(screen: pygame.Surface, clock: pygame.time.Clock) -> tuple[G
                             rules = base_rules
                         return rules, is_endless, stage_idx
                     else:
-                        # Permite avancar a opcao apertando Enter/Z na linha tambem
                         if cursor == 0:
                             diff_idx = (diff_idx + 1) % len(DIFFICULTY_KEYS)
                         elif cursor == 1:
@@ -260,9 +260,40 @@ def main() -> None:
                                 bomb.detonate(level, bombs, powerups)
                                 break
                     elif event.key == pygame.K_c and player.louie is not None and not player.is_busy:
-                        player.louie.trigger_ability(player.direction)
+                        action = player.louie.trigger_ability(
+                            player.direction,
+                            player=player,
+                            level_grid=level.grid,
+                            bombs=bombs,
+                        )
+                        if action == "line_bomb":
+                            dir_map = {"down": (0, 1), "up": (0, -1), "left": (-1, 0), "right": (1, 0)}
+                            vx, vy = dir_map.get(player.direction, (0, 1))
+                            col = player.rect.centerx // TILE_SIZE
+                            row = player.rect.centery // TILE_SIZE
+                            while len(bombs) < player.max_bombs:
+                                if (
+                                    0 <= row < len(level.grid)
+                                    and 0 <= col < len(level.grid[0])
+                                    and level.grid[row][col] == 0
+                                    and not any(b.col == col and b.row == row for b in bombs)
+                                ):
+                                    bombs.append(
+                                        Bomb(
+                                            col,
+                                            row,
+                                            player.effective_fire_range,
+                                            remote=player.has_remote,
+                                            rules=rules,
+                                        )
+                                    )
+                                else:
+                                    break
+                                col += vx
+                                row += vy
                     elif event.key == pygame.K_l and not player.is_busy:
-                        player.mount_louie("green")
+                        current_variant = player.louie.variant if player.louie is not None else None
+                        player.mount_louie(get_next_louie_variant(current_variant))
                     elif event.key == pygame.K_v and player.louie is not None and not player.is_busy:
                         player.dismount_louie()
 
