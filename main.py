@@ -112,8 +112,9 @@ def main() -> None:
                         row = player.rect.centery // TILE_SIZE
                         if not any(b.col == col and b.row == row for b in bombs):
                             bombs.append(Bomb(col, row, player.fire_range))
+                            player.idle_time = 0
 
-       # 2. Entity & Input Updates
+        # 2. Entity & Input Updates
         level.update()
         player.handle_input(level.grid, bombs)
         player.update()
@@ -124,6 +125,7 @@ def main() -> None:
 
         for powerup in powerups:
             powerup.update()
+        powerups[:] = [pu for pu in powerups if not pu.finished]
 
         # 3. Power-Up Collection
         if not player.is_busy:
@@ -135,7 +137,7 @@ def main() -> None:
                         f"Bombs: {player.max_bombs} | Fire: {player.fire_range} | Speed: {player.speed_level}"
                     )
                     powerups.remove(powerup)
-                    
+
         # 4. Explosion & Enemy Collisions
         player.check_explosion_collision(bombs)
 
@@ -170,9 +172,13 @@ def main() -> None:
         game_surface.fill(BACKGROUND_COLOR)
         level.draw(game_surface)
         for powerup in powerups:
-            powerup.draw(game_surface)
+            if not powerup.destroyed:
+                powerup.draw(game_surface)
         for bomb in bombs:
             bomb.draw(game_surface)
+        for powerup in powerups:
+            if powerup.destroyed:
+                powerup.draw(game_surface)
         player.draw(game_surface)
         for enemy in enemies:
             enemy.draw(game_surface)

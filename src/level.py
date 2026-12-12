@@ -1,10 +1,12 @@
 """Stage layout, procedural grid generation, and sprite rendering for Kurobon's Revenge.
 
-Handles tile-map generation, soft-block destruction, animated block-breaking
-debris using 'beta_stage1.png' (exact 16x16 coordinate mapping), hidden exit
-portal discovery, and stage ID progression.
+Handles tile-map generation (supporting both finite campaign stages and endless
+procedural mode), soft-block destruction, animated block-breaking debris using
+'beta_stage1.png' (exact 16x16 coordinate mapping), hidden exit portal discovery,
+and stage ID progression.
 """
 
+import math
 import os
 import random
 import pygame
@@ -28,13 +30,17 @@ FALLBACK_FLOOR_COLOR = (34, 115, 46)
 FALLBACK_BLOCK_COLOR = (180, 110, 60)
 FALLBACK_EXIT_COLOR = (40, 150, 255)
 
+# Placeholder para os mapas fixos da Campanha (13x11)
+CAMPAIGN_STAGES: dict[str, list[list[int]]] = {}
+
 
 class Level:
     """Grid-based arena managing walls, destructible blocks, break effects, and exit."""
 
-    def __init__(self, stage_id: str = "1-1") -> None:
-        """Initialize stage identifier, tile sprites, and generate starting layout."""
+    def __init__(self, stage_id: str = "1-1", mode: str = "endless") -> None:
+        """Initialize stage identifier, game mode, tile sprites, and starting layout."""
         self.stage_id: str = stage_id
+        self.mode: str = mode
         self.grid: list[list[int]] = []
         self.exit_pos: tuple[int, int] | None = None
         self.exit_revealed: bool = False
@@ -54,16 +60,9 @@ class Level:
         sheet = pygame.image.load(sprite_path).convert_alpha()
         w, h = sheet.get_width(), sheet.get_height()
 
-        start_x = 0
-        for x in range(min(32, w)):
-            pixel = sheet.get_at((x, 4))
-            if pixel.a > 0 and pixel.r > 80:
-                start_x = x
-                break
-
-        def get_tile(col: int, row: int, origin_x: int = start_x) -> pygame.Surface:
+        def get_tile(col: int, row: int) -> pygame.Surface:
             rect = pygame.Rect(
-                origin_x + (col * SRC_TILE_SIZE),
+                col * SRC_TILE_SIZE,
                 row * SRC_TILE_SIZE,
                 SRC_TILE_SIZE,
                 SRC_TILE_SIZE,
@@ -73,22 +72,42 @@ class Level:
             tile = sheet.subsurface(rect).copy()
             return pygame.transform.scale(tile, (TILE_SIZE, TILE_SIZE))
 
-        soft_block_row = 11
-        break_frames = [get_tile(col, soft_block_row, origin_x=0) for col in range(1, 7)]
+        break_frames = [get_tile(col, 1) for col in range(3, 7)]
+
+        exit_sprite = None
+        exit_path = os.path.join(base_dir, "assets", "sprites", "exit.png")
+        if os.path.exists(exit_path):
+            raw_exit = pygame.image.load(exit_path).convert_alpha()
+            exit_sprite = pygame.transform.scale(raw_exit, (TILE_SIZE, TILE_SIZE))
 
         return {
+            "floor": get_tile(0, 0),
             "wall": get_tile(1, 0),
-            "pillar": get_tile(2, 2),
-            "floor": get_tile(3, 2),
-            "block": get_tile(0, soft_block_row, origin_x=0),
+            "pillar": get_tile(2, 0),
+            "block": get_tile(1, 1),
             "break": break_frames,
+            "exit": exit_sprite,
         }
 
     def generate_stage(self) -> None:
-        """Build the 13x11 arena with border walls, checkerboard pillars, and soft blocks."""
+        """Load a fixed campaign map or generate a procedural 13x11 endless arena."""
         self.grid = []
         self.exit_revealed = False
         self.breaking_blocks = []
+
+        if self.mode == "campaign" and self.stage_id in CAMPAIGN_STAGES:
+            self.grid = [row[:] for row in CAMPAIGN_STAGES[self.stage_id]]
+            for r, row in enumerate(self.grid):
+                for c, tile in enumerate(row):
+                    if tile == TILE_EXIT:
+                        self.exit_pos = (c, r)
+                        self.grid[r][c] = TILE_BLOCK
+            return
+
+        self._generate_endless_stage()
+
+    def _generate_endless_stage(self) -> None:
+        """Build a procedural 13x11 arena with border walls, checkerboard pillars, and soft blocks."""
         soft_blocks: list[tuple[int, int]] = []
 
         for row in range(ROWS):
@@ -153,7 +172,7 @@ class Level:
         return pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
 
     def next_stage(self) -> None:
-        """Increment stage sub-number (e.g., '1-1' -> '1-2') and generate a fresh layout."""
+        """Increment stage sub-number (e.g., '1-1' -> '1-2') and load the next layout."""
         world, stage = self.stage_id.split("-")
         self.stage_id = f"{world}-{int(stage) + 1}"
         self.generate_stage()
@@ -164,12 +183,23 @@ class Level:
         self.generate_stage()
 
     def _draw_exit_portal(self, surface: pygame.Surface, rect: pygame.Rect) -> None:
-        """Render the glowing blue/cyan dimensional exit gate over the floor tile."""
+        """Render the exit sprite if available, otherwise draw a pulsing dimensional gate."""
+        if self.sprites and self.sprites.get("exit"):
+            surface.blit(self.sprites["exit"], rect)
+            return
+
+        pulse = int((math.sin(self._portal_pulse) + 1.0) * 18)
         margin = 5
         portal_rect = rect.inflate(-margin * 2, -margin * 2)
         pygame.draw.rect(surface, (20, 60, 130), portal_rect, border_radius=6)
         pygame.draw.rect(surface, FALLBACK_EXIT_COLOR, portal_rect.inflate(-4, -4), border_radius=5)
-        pygame.draw.rect(surface, (210, 245, 255), portal_rect, 3, border_radius=6)
+        pygame.draw.rect(
+            surface,
+            (min(255, 210 + pulse), min(255, 235 + pulse), 255),
+            portal_rect,
+            3,
+            border_radius=6,
+        )
         inner_rect = portal_rect.inflate(-14, -14)
         pygame.draw.rect(surface, (140, 225, 255), inner_rect, border_radius=4)
 
@@ -213,14 +243,6 @@ class Level:
                         self._draw_exit_portal(surface, rect)
                     else:
                         pygame.draw.rect(surface, FALLBACK_FLOOR_COLOR, rect)
-
-        # Guarantee exit portal draws cleanly even if grid tile was overwritten
-        if self.exit_revealed and self.exit_pos:
-            ex_col, ex_row = self.exit_pos
-            ex_rect = pygame.Rect(
-                ex_col * TILE_SIZE, ex_row * TILE_SIZE, TILE_SIZE, TILE_SIZE
-            )
-            self._draw_exit_portal(surface, ex_rect)
 
         if self.sprites:
             for entry in self.breaking_blocks:

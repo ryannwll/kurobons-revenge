@@ -14,9 +14,13 @@ from src.settings import (
     TILE_SIZE,
 )
 
-SPRITE_CELL_WIDTH = 24
-SPRITE_CELL_HEIGHT = 28
-SPRITE_SCALE_FACTOR = 1.28
+SPRITE_SHEET_FILE = "kurobon_sheet.png"
+SPRITE_CELL = 32         # Grade real da sheet original: cada frame ocupa 32x32
+SPRITE_SRC_W = 24        # Parte util da celula
+SPRITE_PAD_X = 8         # Centraliza o personagem no frame de 32px
+SPRITE_SCALE = 3         # Escala inteira (16px -> 48px)
+BUBBLE_SCALE = 2         # Escala do balao de ZZZ
+SLEEP_STAGE_FRAMES = 20  # Duracao de cada etapa ate dormir de vez
 
 PLAYER_MARGIN = 4
 CORNER_SLIDE_TOLERANCE = 16
@@ -65,6 +69,7 @@ class Player:
         self.anim_index: int = 0
         self.zzz_timer: float = 0.0
         self.zzz_index: int = 0
+        self.sleep_ticks: int = 0
 
         self.death_timer: float = 0.0
         self.death_index: int = 0
@@ -74,72 +79,34 @@ class Player:
         self.victory_index: int = 0
         self.victory_total_frames: int = 0
 
-        self.zzz_font = pygame.font.SysFont("monospace", 13, bold=True)
         self.animations = self._load_animations()
-
-    @staticmethod
-    def _restore_eye_opacity(raw_frame: pygame.Surface) -> pygame.Surface:
-        w, h = raw_frame.get_size()
-        surface = raw_frame.copy()
-        visited = [[False] * h for _ in range(w)]
-        stack = []
-        for x in range(w):
-            for y in (0, h - 1):
-                if surface.get_at((x, y)).a < 128 and not visited[x][y]:
-                    visited[x][y] = True
-                    stack.append((x, y))
-        for y in range(h):
-            for x in (0, w - 1):
-                if surface.get_at((x, y)).a < 128 and not visited[x][y]:
-                    visited[x][y] = True
-                    stack.append((x, y))
-        while stack:
-            cx, cy = stack.pop()
-            for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
-                if 0 <= nx < w and 0 <= ny < h and not visited[nx][ny]:
-                    if surface.get_at((nx, ny)).a < 128:
-                        visited[nx][ny] = True
-                        stack.append((nx, ny))
-        for x in range(w):
-            for y in range(h):
-                c = surface.get_at((x, y))
-                if not visited[x][y] and c.a < 255:
-                    if 4 <= x <= w - 5 and 4 <= y <= 17:
-                        surface.set_at((x, y), (255, 255, 255, 255))
-                    else:
-                        surface.set_at((x, y), (18, 18, 22, 255))
-                    continue
-                if c.a >= 255:
-                    mx, mn_c = max(c.r, c.g, c.b), min(c.r, c.g, c.b)
-                    if mx - mn_c <= 36 and 55 <= mx <= 155:
-                        surface.set_at((x, y), (int(c.r * 0.32), int(c.g * 0.32), int(c.b * 0.35), 255))
-        return surface
 
     def _load_animations(self) -> dict | None:
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        sprite_path = os.path.join(base_dir, "assets", "sprites", "kurobon_clean.png")
+        sprite_path = os.path.join(base_dir, "assets", "sprites", SPRITE_SHEET_FILE)
         if not os.path.exists(sprite_path):
             return None
 
         sheet = pygame.image.load(sprite_path).convert_alpha()
-        scale_w = int(TILE_SIZE * SPRITE_SCALE_FACTOR)
-        scale_h = int(TILE_SIZE * SPRITE_SCALE_FACTOR * (SPRITE_CELL_HEIGHT / SPRITE_CELL_WIDTH))
+        out_size = SPRITE_CELL * SPRITE_SCALE
 
         def get_frame(col: int, row: int, flip_x: bool = False) -> pygame.Surface:
-            rect = pygame.Rect(
-                col * SPRITE_CELL_WIDTH,
-                row * SPRITE_CELL_HEIGHT,
-                SPRITE_CELL_WIDTH,
-                SPRITE_CELL_HEIGHT,
-            )
-            if rect.right > sheet.get_width() or rect.bottom > sheet.get_height():
-                return pygame.Surface((scale_w, scale_h), pygame.SRCALPHA)
-            raw = sheet.subsurface(rect)
-            cleaned = self._restore_eye_opacity(raw)
-            frame = pygame.transform.scale(cleaned, (scale_w, scale_h))
+            src = pygame.Rect(col * SPRITE_CELL, row * SPRITE_CELL, SPRITE_SRC_W, SPRITE_CELL)
+            if src.right > sheet.get_width() or src.bottom > sheet.get_height():
+                return pygame.Surface((out_size, out_size), pygame.SRCALPHA)
+            frame = pygame.Surface((SPRITE_CELL, SPRITE_CELL), pygame.SRCALPHA)
+            frame.blit(sheet, (SPRITE_PAD_X, 0), src)
+            frame = pygame.transform.scale(frame, (out_size, out_size))
             if flip_x:
                 frame = pygame.transform.flip(frame, True, False)
             return frame
+
+        def get_trim(x0: int, y0: int, x1: int, y1: int, row: int | None = None) -> pygame.Surface:
+            region = pygame.Rect(x0, y0, x1 - x0, y1 - y0)
+            frame = pygame.Surface((SPRITE_CELL, SPRITE_CELL), pygame.SRCALPHA)
+            dest_y = SPRITE_CELL - region.h if row is None else y0 - row * SPRITE_CELL
+            frame.blit(sheet, (SPRITE_CELL // 2 - region.w // 2, dest_y), region)
+            return pygame.transform.scale(frame, (out_size, out_size))
 
         down_frames = [get_frame(1, 0), get_frame(0, 0), get_frame(2, 0), get_frame(0, 0)]
         up_frames = [get_frame(1, 1), get_frame(0, 1), get_frame(2, 1), get_frame(0, 1)]
@@ -150,19 +117,37 @@ class Player:
             get_frame(2, 2, flip_x=True),
             get_frame(0, 2, flip_x=True),
         ]
-        death_frames = [
-            get_frame(0, 3), get_frame(1, 3), get_frame(2, 3),
-            get_frame(3, 3), get_frame(4, 3), get_frame(5, 3), get_frame(1, 10),
+
+        spin = [get_frame(c, 3) for c in (0, 1, 2, 3, 4, 6, 7)]
+        breakdance_frames = spin
+
+        rings = [
+            get_trim(134, 202, 153, 222, row=6),
+            get_trim(165, 204, 186, 223, row=6),
+            get_trim(197, 203, 218, 224, row=6),
         ]
-        sleep_frames = [get_frame(1, 10)]
-        win_frames = [get_frame(3, 0), get_frame(4, 0), get_frame(5, 0), get_frame(4, 0)]
-        breakdance_frames = [
-            get_frame(0, 3), get_frame(1, 3), get_frame(3, 3), get_frame(4, 3), get_frame(5, 3),
-        ]
-        portal_frames = [
-            get_frame(4, 6), get_frame(5, 6), get_frame(6, 6),
-            get_frame(7, 6), get_frame(2, 7), get_frame(3, 7),
-        ]
+        blank = pygame.Surface((out_size, out_size), pygame.SRCALPHA)
+        explode_frames = [
+            get_frame(0, 6), get_frame(1, 6), get_frame(0, 6), get_frame(1, 6),
+            get_frame(3, 6),
+        ] + rings + [blank]
+
+        hurt_a = get_trim(1, 281, 16, 304)
+        hurt_b = get_trim(33, 281, 48, 304)
+        knocked = get_trim(65, 281, 83, 304)
+        death_frames = [hurt_a, hurt_b, hurt_a, hurt_b, knocked]
+
+        sleep_frames = [get_frame(0, 7), get_frame(1, 7), get_frame(2, 7)]
+        zzz_frames = []
+        for bx0, by0, bx1, by1 in ((96, 224, 112, 240), (129, 225, 143, 240)):
+            bub = sheet.subsurface(pygame.Rect(bx0, by0, bx1 - bx0, by1 - by0)).copy()
+            zzz_frames.append(
+                pygame.transform.scale(
+                    bub, (bub.get_width() * BUBBLE_SCALE, bub.get_height() * BUBBLE_SCALE)
+                )
+            )
+
+        win_frames = [get_frame(6, 4), get_frame(7, 5), get_frame(8, 5), get_frame(7, 4)]
 
         return {
             "down": {"idle": get_frame(0, 0), "walk": down_frames},
@@ -171,9 +156,10 @@ class Player:
             "right": {"idle": get_frame(0, 2, flip_x=True), "walk": right_frames},
             "death": death_frames,
             "sleep": sleep_frames,
+            "zzz": zzz_frames,
             "win": win_frames,
+            "explode": explode_frames,
             "breakdance": breakdance_frames,
-            "portal": portal_frames,
         }
 
     @property
@@ -204,6 +190,7 @@ class Player:
             self.victory_total_frames = 0
 
     def _advance_zzz_timer(self) -> None:
+        self.sleep_ticks += 1
         self.zzz_timer += ZZZ_STEP_RATE
         if self.zzz_timer >= 1.0:
             self.zzz_timer = 0.0
@@ -224,7 +211,10 @@ class Player:
                 if self.anim_timer >= 1.0:
                     self.anim_timer = 0.0
                     frames = self.animations[self.active_emote] if self.animations else [None]
-                    self.anim_index = (self.anim_index + 1) % len(frames)
+                    if self.active_emote == "explode":
+                        self.anim_index = min(self.anim_index + 1, len(frames) - 1)
+                    else:
+                        self.anim_index = (self.anim_index + 1) % len(frames)
             return
         if not self.moving:
             self.idle_time += 1
@@ -234,6 +224,7 @@ class Player:
             self.idle_time = 0
             self.zzz_timer = 0.0
             self.zzz_index = 0
+            self.sleep_ticks = 0
 
     def _update_death_animation(self) -> None:
         last_idx = len(self.animations["death"]) - 1 if self.animations else 0
@@ -368,6 +359,7 @@ class Player:
         self.anim_index = 0
         self.zzz_timer = 0.0
         self.zzz_index = 0
+        self.sleep_ticks = 0
         self.death_timer = 0.0
         self.death_index = 0
         self.death_hold_timer = 0
@@ -394,7 +386,7 @@ class Player:
             elif down:
                 chosen_emote = "sleep"
             elif left:
-                chosen_emote = "portal"
+                chosen_emote = "explode"
             elif right:
                 chosen_emote = "breakdance"
             if chosen_emote != self.active_emote:
@@ -403,6 +395,7 @@ class Player:
                 self.anim_index = 0
                 self.zzz_timer = 0.0
                 self.zzz_index = 0
+                self.sleep_ticks = 0
             return
 
         if self.active_emote is not None:
@@ -411,6 +404,7 @@ class Player:
             self.anim_index = 0
             self.zzz_timer = 0.0
             self.zzz_index = 0
+            self.sleep_ticks = 0
 
         dx = 0.0
         dy = 0.0
@@ -441,10 +435,14 @@ class Player:
             self.anim_index = 0
 
     def _render_zzz_indicator(self, surface: pygame.Surface, sprite_rect: pygame.Rect) -> None:
-        zzz_text = ZZZ_STAGES[self.zzz_index]
-        offset_y = self.zzz_index * 2
-        zzz_surf = self.zzz_font.render(zzz_text, True, (255, 255, 255))
-        surface.blit(zzz_surf, (sprite_rect.centerx + 4, sprite_rect.top + 4 - offset_y))
+        bubbles = self.animations.get("zzz") if self.animations else None
+        stages = len(self.animations["sleep"]) if self.animations else 0
+        if not bubbles or self.sleep_ticks < SLEEP_STAGE_FRAMES * (stages - 1):
+            return
+        bubble = bubbles[self.zzz_index % len(bubbles)]
+        rise = self.zzz_index * 2
+        pos = bubble.get_rect(midbottom=(sprite_rect.centerx + 16, sprite_rect.top + 40 - rise))
+        surface.blit(bubble, pos)
 
     def draw(self, surface: pygame.Surface) -> None:
         if not self.animations:
@@ -457,11 +455,13 @@ class Player:
         elif self.winning:
             win_frames = self.animations["win"]
             sprite = win_frames[self.victory_index % len(win_frames)]
+        elif is_sleeping:
+            sleep_frames = self.animations["sleep"]
+            stage = min(self.sleep_ticks // SLEEP_STAGE_FRAMES, len(sleep_frames) - 1)
+            sprite = sleep_frames[stage]
         elif self.active_emote:
             emote_frames = self.animations[self.active_emote]
             sprite = emote_frames[self.anim_index % len(emote_frames)]
-        elif is_sleeping:
-            sprite = self.animations["sleep"][0]
         else:
             anim_set = self.animations[self.direction]
             sprite = anim_set["walk"][self.anim_index] if self.moving else anim_set["idle"]

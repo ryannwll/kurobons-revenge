@@ -3,6 +3,8 @@ from src.settings import MAX_BOMBS_LIMIT, MAX_FIRE_LIMIT, MAX_SPEED_LIMIT, POWER
 
 POWERUP_TYPES = ("bomb", "fire", "speed", "bomb_pass")
 ITEM_COLS = {"fire": 0, "bomb": 1, "speed": 3, "bomb_pass": 4}
+CELL = 16   # tamanho de cada item na sheet
+STEP = 17   # CELL + 1px de separador cinza entre as celulas
 BORDER_PURPLE = (165, 55, 225)
 BORDER_ORANGE = (255, 145, 30)
 BORDER_OUTLINE = (24, 18, 36)
@@ -36,16 +38,13 @@ class PowerUp:
         if os.path.exists(items_path):
             sheet = pygame.image.load(items_path).convert_alpha()
             cls._item_sprites = {}
-            icon_size = TILE_SIZE - 10
             for kind, col_idx in ITEM_COLS.items():
-                crop = pygame.Rect(col_idx * 16 + 1, 1, 14, 14)
-                raw_icon = sheet.subsurface(crop).copy()
-                base = pygame.transform.scale(raw_icon, (icon_size, icon_size))
-                glow = base.copy()
-                flash = pygame.Surface((icon_size, icon_size), pygame.SRCALPHA)
-                flash.fill((22, 18, 12, 0))
-                glow.blit(flash, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
-                cls._item_sprites[kind] = [base, glow]
+                frames = []
+                for row_idx in (0, 1):  # linha 0 = frame A, linha 1 = frame B (piscando)
+                    crop = pygame.Rect(col_idx * STEP, row_idx * STEP, CELL, CELL)
+                    raw_icon = sheet.subsurface(crop).copy()
+                    frames.append(pygame.transform.scale(raw_icon, (TILE_SIZE, TILE_SIZE)))
+                cls._item_sprites[kind] = frames
 
         if os.path.exists(destroy_path):
             d_sheet = pygame.image.load(destroy_path).convert_alpha()
@@ -103,14 +102,10 @@ class PowerUp:
             if self._destroy_frames and self.anim_index < len(self._destroy_frames):
                 surface.blit(self._destroy_frames[self.anim_index], self.tile_rect)
             return
-        hop = round(abs(math.sin(self.hop_phase)) * 4.0)
+        hop = 0
         border = BORDER_PURPLE if self.anim_index == 0 else BORDER_ORANGE
         if self._item_sprites and self.kind in self._item_sprites:
-            spr = self._item_sprites[self.kind][self.anim_index % 2]
-            rect = spr.get_rect(center=(self.tile_rect.centerx, self.tile_rect.centery - hop))
-            surface.blit(spr, rect)
-            pygame.draw.rect(surface, border, rect.inflate(4, 4), 2)
-            pygame.draw.rect(surface, BORDER_OUTLINE, rect.inflate(6, 6), 1)
+            surface.blit(self._item_sprites[self.kind][self.anim_index % 2], self.tile_rect)
             return
         draw_rect = self.rect.move(0, -hop)
         pygame.draw.rect(surface, POWERUP_COLORS.get(self.kind, (180, 90, 255)), draw_rect, border_radius=6)
