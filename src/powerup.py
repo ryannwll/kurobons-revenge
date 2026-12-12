@@ -1,29 +1,113 @@
-import math, os, random, pygame
-from src.settings import MAX_BOMBS_LIMIT, MAX_FIRE_LIMIT, MAX_SPEED_LIMIT, POWERUP_COLORS, TILE_SIZE
+"""Power-up entities, item pool filtering, and effect application."""
 
-POWERUP_TYPES = ("bomb", "fire", "speed", "bomb_pass")
-ITEM_COLS = {"fire": 0, "bomb": 1, "speed": 3, "bomb_pass": 4}
-CELL = 16   # tamanho de cada item na sheet
-STEP = 17   # CELL + 1px de separador cinza entre as celulas
-BORDER_PURPLE = (165, 55, 225)
-BORDER_ORANGE = (255, 145, 30)
-BORDER_OUTLINE = (24, 18, 36)
+import os
+import random
+from dataclasses import dataclass
+import pygame
+
+from src.difficulty import GameRules
+from src.settings import TILE_SIZE
+
+ITEM_STRIDE = 17
+ITEM_ICON_SIZE = 16
+
+OG_PLUS_ALLOWED_SPECIALS = frozenset({
+    "bomb_kick",
+    "bomb_pass",
+    "wall_pass",
+    "invincible",
+})
+
+
+@dataclass(frozen=True)
+class ItemSpec:
+    """Metadata describing a single power-up, bonus, or hazard item."""
+
+    item_id: str
+    category: str
+    grid_pos: tuple[int, int]
+    weight: int = 10
+    og_classic: bool = True
+    requires_timer: bool = False
+    points: int = 0
+
+
+ITEM_CATALOG: dict[str, ItemSpec] = {
+    "fire_up":       ItemSpec("fire_up",       "basic",   (0, 0),  weight=24, og_classic=True),
+    "bomb_up":       ItemSpec("bomb_up",       "basic",   (1, 0),  weight=24, og_classic=True),
+    "remote_bomb":   ItemSpec("remote_bomb",   "special", (2, 0),  weight=8,  og_classic=True),
+    "speed_up":      ItemSpec("speed_up",      "basic",   (3, 0),  weight=20, og_classic=True),
+    "bomb_pass":     ItemSpec("bomb_pass",     "special", (4, 0),  weight=8,  og_classic=True),
+    "extra_life":    ItemSpec("extra_life",    "special", (5, 0),  weight=4,  og_classic=True),
+    "skull":         ItemSpec("skull",         "hazard",  (6, 0),  weight=8,  og_classic=True),
+    "time_stop":     ItemSpec("time_stop",     "special", (8, 0),  weight=7,  og_classic=True, requires_timer=True),
+    "bomb_kick":     ItemSpec("bomb_kick",     "special", (9, 0),  weight=10, og_classic=True),
+    "speed_down":    ItemSpec("speed_down",    "hazard",  (10, 0), weight=7,  og_classic=True),
+    "full_fire":     ItemSpec("full_fire",     "special", (11, 0), weight=4,  og_classic=True),
+    "wall_pass":     ItemSpec("wall_pass",     "special", (12, 0), weight=6,  og_classic=True),
+    "invincible":    ItemSpec("invincible",    "special", (13, 0), weight=5,  og_classic=True),
+    "bonus_apple":   ItemSpec("bonus_apple",   "bonus",   (14, 0), weight=5,  og_classic=True, points=500),
+    "heart":         ItemSpec("heart",         "special", (15, 0), weight=8,  og_classic=True),
+    "bonus_banana":  ItemSpec("bonus_banana",  "bonus",   (16, 0), weight=4,  og_classic=True, points=1000),
+    "bonus_orange":  ItemSpec("bonus_orange",  "bonus",   (17, 0), weight=3,  og_classic=True, points=1500),
+    "bonus_pine":    ItemSpec("bonus_pine",    "bonus",   (18, 0), weight=3,  og_classic=True, points=2000),
+    "bonus_chick":   ItemSpec("bonus_chick",   "bonus",   (19, 0), weight=2,  og_classic=True, points=3000),
+    "bonus_flower":  ItemSpec("bonus_flower",  "bonus",   (20, 0), weight=2,  og_classic=True, points=4000),
+    "bonus_ribbon":  ItemSpec("bonus_ribbon",  "bonus",   (21, 0), weight=1,  og_classic=True, points=5000),
+    "louie_egg":     ItemSpec("louie_egg",     "special", (22, 0), weight=6,  og_classic=True),
+}
+
+
+def roll_item_id(rules: GameRules) -> str:
+    """Select a weighted random item ID allowed by the active GameRules."""
+    candidates: list[ItemSpec] = []
+    for spec in ITEM_CATALOG.values():
+        if spec.category == "basic" and not rules.allow_basic_powerups:
+            continue
+
+        if rules.og_tier == "og_plus":
+            if spec.category != "basic" and spec.item_id not in OG_PLUS_ALLOWED_SPECIALS:
+                continue
+        elif rules.og_tier == "og":
+            if not spec.og_classic:
+                continue
+
+        if spec.requires_timer and not rules.has_stage_timer:
+            continue
+
+        candidates.append(spec)
+
+    if not candidates:
+        return "bomb_pass"
+
+    weights = [c.weight for c in candidates]
+    return random.choices(candidates, weights=weights, k=1)[0].item_id
+
 
 class PowerUp:
-    _item_sprites = None
-    _destroy_frames = None
-    _assets_loaded = False
+    """Represents a collectible item spawned from a destroyed soft block."""
 
-    def __init__(self, col: int, row: int, kind: str | None = None) -> None:
-        self.col, self.row = col, row
-        self.kind = kind if kind in POWERUP_TYPES else random.choices(POWERUP_TYPES, weights=(30, 30, 24, 16), k=1)[0]
+    _sprites: dict[str, list[pygame.Surface]] = {}
+    _destroy_frames: list[pygame.Surface] = []
+    _assets_loaded: bool = False
+
+    def __init__(
+        self,
+        col: int,
+        row: int,
+        rules: GameRules | None = None,
+        item_id: str | None = None,
+    ) -> None:
+        self.col = col
+        self.row = row
+        self.item_id = item_id or (
+            roll_item_id(rules) if rules is not None else "bomb_up"
+        )
+        self.rect = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+        self.collected = False
         self.destroyed = False
-        self.finished = False
-        self.anim_timer = 0.0
-        self.anim_index = 0
-        self.hop_phase = 0.0
-        self.rect = pygame.Rect(col * TILE_SIZE + 4, row * TILE_SIZE + 4, TILE_SIZE - 8, TILE_SIZE - 8)
-        self.tile_rect = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+        self.destroy_start = 0
+
         self._ensure_assets_loaded()
 
     @classmethod
@@ -31,82 +115,105 @@ class PowerUp:
         if cls._assets_loaded:
             return
         cls._assets_loaded = True
+
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        items_path = os.path.join(base_dir, "assets", "sprites", "itens.png")
+        sprite_path = os.path.join(base_dir, "assets", "sprites", "itens.png")
+        if os.path.exists(sprite_path):
+            sheet = pygame.image.load(sprite_path).convert_alpha()
+            for item_id, spec in ITEM_CATALOG.items():
+                ic, _ = spec.grid_pos
+                frames: list[pygame.Surface] = []
+                for ir in (0, 1):
+                    src = pygame.Rect(
+                        ic * ITEM_STRIDE, ir * ITEM_STRIDE, ITEM_ICON_SIZE, ITEM_ICON_SIZE
+                    )
+                    if src.right <= sheet.get_width() and src.bottom <= sheet.get_height():
+                        raw = sheet.subsurface(src).copy()
+                        frames.append(pygame.transform.scale(raw, (TILE_SIZE, TILE_SIZE)))
+                if frames:
+                    cls._sprites[item_id] = frames
+
+        # item_destroy.png (192x64): 6 frames de 32x32 na linha de cima (y=0)
         destroy_path = os.path.join(base_dir, "assets", "sprites", "item_destroy.png")
-
-        if os.path.exists(items_path):
-            sheet = pygame.image.load(items_path).convert_alpha()
-            cls._item_sprites = {}
-            for kind, col_idx in ITEM_COLS.items():
-                frames = []
-                for row_idx in (0, 1):  # linha 0 = frame A, linha 1 = frame B (piscando)
-                    crop = pygame.Rect(col_idx * STEP, row_idx * STEP, CELL, CELL)
-                    raw_icon = sheet.subsurface(crop).copy()
-                    frames.append(pygame.transform.scale(raw_icon, (TILE_SIZE, TILE_SIZE)))
-                cls._item_sprites[kind] = frames
-
         if os.path.exists(destroy_path):
             d_sheet = pygame.image.load(destroy_path).convert_alpha()
-            fw = d_sheet.get_width() // 6
-            fh = int(d_sheet.get_height() * 0.52)
-            frames = []
-            for i in range(6):
-                r = pygame.Rect(i * fw, 0, fw, fh)
-                if r.right <= d_sheet.get_width() and r.bottom <= d_sheet.get_height():
-                    frames.append(pygame.transform.scale(d_sheet.subsurface(r).copy(), (TILE_SIZE, TILE_SIZE)))
-            if frames:
-                cls._destroy_frames = frames
+            w, h = d_sheet.get_size()
+            cols = w // 32
+            for i in range(cols):
+                src = pygame.Rect(i * 32, 0, 32, 32)
+                if src.right <= w and src.bottom <= h:
+                    raw = d_sheet.subsurface(src).copy()
+                    cls._destroy_frames.append(
+                        pygame.transform.scale(raw, (TILE_SIZE, TILE_SIZE))
+                    )
 
     def trigger_destroy(self) -> None:
         if not self.destroyed:
             self.destroyed = True
-            self.anim_timer = 0.0
-            self.anim_index = 0
-            if not self._destroy_frames:
-                self.finished = True
+            self.destroy_start = pygame.time.get_ticks()
 
-    def update(self) -> None:
-        if self.finished:
-            return
-        if self.destroyed:
-            self.anim_timer += 0.22
-            if self.anim_timer >= 1.0:
-                self.anim_timer = 0.0
-                self.anim_index += 1
-                if self.anim_index >= len(self._destroy_frames or []):
-                    self.finished = True
-            return
-        self.hop_phase += 0.14
-        self.anim_timer += 0.16
-        if self.anim_timer >= 1.0:
-            self.anim_timer = 0.0
-            self.anim_index = (self.anim_index + 1) % 2
+    def apply_to(self, player, game_state=None) -> None:
+        self.collected = True
+        spec = ITEM_CATALOG.get(self.item_id)
 
-    def apply(self, player) -> None:
-        if self.destroyed or self.finished:
-            return
-        if self.kind == "bomb":
-            player.max_bombs = min(player.max_bombs + 1, MAX_BOMBS_LIMIT)
-        elif self.kind == "fire":
-            player.fire_range = min(player.fire_range + 1, MAX_FIRE_LIMIT)
-        elif self.kind == "speed":
-            player.speed_level = min(player.speed_level + 1, MAX_SPEED_LIMIT)
-        elif self.kind == "bomb_pass":
+        if getattr(player, "skull_curse", None) is not None and self.item_id != "skull":
+            player.clear_skull_curse()
+
+        if self.item_id == "fire_up":
+            player.fire_range = min(player.fire_range + 1, 9)
+        elif self.item_id == "full_fire":
+            player.fire_range = 9
+        elif self.item_id == "bomb_up":
+            player.max_bombs = min(player.max_bombs + 1, 9)
+        elif self.item_id == "speed_up":
+            player.speed_level = min(player.speed_level + 1, 9)
+        elif self.item_id == "speed_down":
+            player.speed_level = max(player.speed_level - 1, 1)
+        elif self.item_id == "remote_bomb":
+            player.has_remote = True
+        elif self.item_id == "bomb_pass":
             player.bomb_pass = True
+        elif self.item_id == "wall_pass":
+            player.wall_pass = True
+        elif self.item_id == "bomb_kick":
+            player.can_kick = True
+        elif self.item_id == "heart":
+            player.has_heart = True
+        elif self.item_id == "extra_life":
+            player.lives += 1
+        elif self.item_id == "invincible":
+            player.invincible_until = pygame.time.get_ticks() + 10000
+        elif self.item_id == "louie_egg":
+            player.mount_louie("green")
+        elif self.item_id == "time_stop" and game_state is not None:
+            game_state.time_stop_until = pygame.time.get_ticks() + 8000
+        elif self.item_id == "skull":
+            player.apply_skull_curse()
+        elif spec and spec.points > 0 and game_state is not None:
+            game_state.score += spec.points
 
     def draw(self, surface: pygame.Surface) -> None:
-        if self.finished:
+        """Render the power-up icon, or its burn-away animation if hit by fire."""
+        if self.collected:
             return
+
+        now = pygame.time.get_ticks()
+        frames = self._sprites.get(self.item_id)
+
         if self.destroyed:
-            if self._destroy_frames and self.anim_index < len(self._destroy_frames):
-                surface.blit(self._destroy_frames[self.anim_index], self.tile_rect)
+            elapsed = now - self.destroy_start
+            if elapsed >= 680:
+                return
+            if self._destroy_frames:
+                idx = min(
+                    int((elapsed / 680) * len(self._destroy_frames)),
+                    len(self._destroy_frames) - 1,
+                )
+                surface.blit(self._destroy_frames[idx], self.rect)
             return
-        hop = 0
-        border = BORDER_PURPLE if self.anim_index == 0 else BORDER_ORANGE
-        if self._item_sprites and self.kind in self._item_sprites:
-            surface.blit(self._item_sprites[self.kind][self.anim_index % 2], self.tile_rect)
-            return
-        draw_rect = self.rect.move(0, -hop)
-        pygame.draw.rect(surface, POWERUP_COLORS.get(self.kind, (180, 90, 255)), draw_rect, border_radius=6)
-        pygame.draw.rect(surface, border, draw_rect, 2, border_radius=6)
+
+        if frames:
+            idx = (now // 160) % len(frames)
+            surface.blit(frames[idx], self.rect)
+        else:
+            pygame.draw.rect(surface, (255, 215, 0), self.rect.inflate(-14, -14))

@@ -1,9 +1,4 @@
-"""Centralized configuration constants and balance parameters for Kurobon's Revenge.
-
-Defines arena grid dimensions, logical display resolution, frame-rate targets,
-tile identifiers, RGB color palettes, bomb timers, power-up drop probabilities,
-and starting/maximum attribute caps for players and enemies.
-"""
+"""Centralized configuration constants and balance parameters for Kurobon's Revenge."""
 
 # ---------------------------------------------------------------------------
 # Display & Grid Geometry
@@ -19,7 +14,7 @@ WIDTH: int = COLS * TILE_SIZE
 HEIGHT: int = GAME_HEIGHT + HUD_HEIGHT
 
 FPS: int = 60
-TITLE: str = "Kurobon's Revenge - alpha 0.6"
+TITLE: str = "Kurobon's Revenge - alpha 0.7"
 
 # ---------------------------------------------------------------------------
 # Arena Tile Identifiers
@@ -29,11 +24,14 @@ TILE_HARD_WALL: int = 1
 TILE_SOFT_BLOCK: int = 2
 SOLID_TILES: tuple[int, ...] = (TILE_HARD_WALL, TILE_SOFT_BLOCK)
 
+
 # ---------------------------------------------------------------------------
 # Color Palette (RGB)
 # ---------------------------------------------------------------------------
 BACKGROUND_COLOR: tuple[int, int, int] = (25, 25, 30)
 WALL_COLOR: tuple[int, int, int] = (100, 100, 115)
+FLOOR_COLOR: tuple[int, int, int] = (45, 130, 65)
+HARD_WALL_COLOR: tuple[int, int, int] = (100, 100, 115)
 GRID_COLOR: tuple[int, int, int] = (45, 45, 52)
 SOFT_BLOCK_COLOR: tuple[int, int, int] = (160, 95, 55)
 EXIT_COLOR: tuple[int, int, int] = (80, 180, 255)
@@ -44,6 +42,7 @@ EXIT_COLOR: tuple[int, int, int] = (80, 180, 255)
 PLAYER_COLOR: tuple[int, int, int] = (70, 210, 255)
 PLAYER_SPEED: int = 4
 
+INITIAL_LIVES: int = 3
 INITIAL_BOMBS: int = 1
 INITIAL_FIRE: int = 1
 INITIAL_SPEED: int = 1
@@ -51,6 +50,8 @@ INITIAL_SPEED: int = 1
 MAX_BOMBS_LIMIT: int = 9
 MAX_FIRE_LIMIT: int = 9
 MAX_SPEED_LIMIT: int = 9
+
+
 
 # ---------------------------------------------------------------------------
 # Bomb & Explosion Configuration

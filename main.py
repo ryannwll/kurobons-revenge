@@ -1,15 +1,10 @@
-"""Entry point and main game loop for Kurobon's Revenge.
+"""Entry point, debug/mode selection menu, and main game loop for Kurobon's Revenge."""
 
-Handles window initialization, input events, entity updates, collision checks,
-stage progression with victory celebration, and layered rendering onto the main
-display surface.
-"""
-
-import random
 import sys
 import pygame
 
 from src.bomb import Bomb
+from src.difficulty import DIFFICULTY_PRESETS, GameRules, apply_og_mode
 from src.enemy import Enemy
 from src.hud import HUD
 from src.level import Level
@@ -19,58 +14,173 @@ from src.settings import (
     FPS,
     GAME_HEIGHT,
     HEIGHT,
+    HUD_ACCENT_COLOR,
     HUD_HEIGHT,
-    TILE_FLOOR,
+    HUD_TEXT_COLOR,
     TILE_SIZE,
     TITLE,
     WIDTH,
 )
+from src.stages import WORLD_1_STAGES
+
+STAGE_TIME_LIMIT_SEC = 180
+DIFFICULTY_KEYS = ["normal", "hard", "hyper_hard", "hyper_hard_plus"]
+OG_OPTIONS = ["OFF", "OG MODE", "OG MODE+"]
+MODE_OPTIONS = ["CAMPAIGN", "ENDLESS"]
 
 
-def spawn_enemies(level: Level, count: int = 3) -> list[Enemy]:
-    """Spawn enemies on random walkable tiles away from the player's starting corner."""
-    free_cells = [
-        (col, row)
-        for row, line in enumerate(level.grid)
-        for col, tile in enumerate(line)
-        if tile == TILE_FLOOR and (col + row) > 4
-    ]
-    chosen = random.sample(free_cells, min(count, len(free_cells)))
-    return [Enemy(col, row) for col, row in chosen]
+class GameSession:
+    """Holds mutable run state across stages (score, time-stop, stage index)."""
+
+    def __init__(self, rules: GameRules, endless: bool = False, start_stage: int = 0) -> None:
+        self.rules = rules
+        self.endless = endless
+        self.stage_index: int = start_stage
+        self.endless_level: int = start_stage + 1
+        self.score: int = 0
+        self.time_stop_until: int = 0
+        self.stage_start_ms: int = pygame.time.get_ticks()
 
 
-def _reset_stage_entities(
-    level: Level,
+def _build_level_and_enemies(session: GameSession) -> tuple[Level, list[Enemy]]:
+    if session.endless:
+        level = Level(endless_level=session.endless_level)
+    else:
+        stage = WORLD_1_STAGES[session.stage_index % len(WORLD_1_STAGES)]
+        level = Level(stage=stage)
+
+    enemies: list[Enemy] = []
+    for col, row in level.enemy_spawns:
+        enemies.append(Enemy(col, row))
+    for col, row in level.boss_spawns:
+        boss = Enemy(col, row)
+        boss.is_boss = True
+        enemies.append(boss)
+
+    session.stage_start_ms = pygame.time.get_ticks()
+    session.time_stop_until = 0
+    return level, enemies
+
+
+def _load_stage_into(
+    session: GameSession,
     player: Player,
     bombs: list[Bomb],
     powerups: list,
-    full_reset: bool = True,
-) -> list[Enemy]:
-    """Reset stage entities and respawn enemies for a fresh attempt or next stage."""
+    full_game_over: bool = False,
+) -> tuple[Level, list[Enemy]]:
     bombs.clear()
     powerups.clear()
+    level, enemies = _build_level_and_enemies(session)
+    player.set_spawn(*level.player_spawn)
+    player.reset(full_game_over=full_game_over)
+    return level, enemies
 
-    if full_reset:
-        player.reset()
-        level.reset()
-    else:
-        level.next_stage()
-        player.x = float(player.start_x)
-        player.y = float(player.start_y)
-        player.rect.x = player.start_x
-        player.rect.y = player.start_y
-        player.winning = False
-        player.victory_finished = False
-        player.active_emote = None
-        player.moving = False
-        player.idle_time = 0
-        player.direction = "down"
 
-    return spawn_enemies(level)
+def _run_title_menu(screen: pygame.Surface, clock: pygame.time.Clock) -> tuple[GameRules, bool, int] | None:
+    """Render a clean text menu to select Difficulty, OG Mode, Game Mode, and Stage."""
+    title_font = pygame.font.SysFont("consolas", 26, bold=True)
+    item_font = pygame.font.SysFont("consolas", 18, bold=True)
+    hint_font = pygame.font.SysFont("consolas", 14)
+
+    cursor = 0
+    diff_idx = 0
+    og_idx = 0
+    mode_idx = 0
+    stage_idx = 0
+
+    while True:
+        is_endless = mode_idx == 1
+        max_stage = 20 if is_endless else len(WORLD_1_STAGES)
+        stage_idx %= max_stage
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return None
+            if event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_UP, pygame.K_w):
+                    cursor = (cursor - 1) % 5
+                elif event.key in (pygame.K_DOWN, pygame.K_s):
+                    cursor = (cursor + 1) % 5
+                elif event.key in (pygame.K_LEFT, pygame.K_a):
+                    if cursor == 0:
+                        diff_idx = (diff_idx - 1) % len(DIFFICULTY_KEYS)
+                    elif cursor == 1:
+                        og_idx = (og_idx - 1) % len(OG_OPTIONS)
+                    elif cursor == 2:
+                        mode_idx = (mode_idx - 1) % len(MODE_OPTIONS)
+                    elif cursor == 3:
+                        stage_idx = (stage_idx - 1) % max_stage
+                elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                    if cursor == 0:
+                        diff_idx = (diff_idx + 1) % len(DIFFICULTY_KEYS)
+                    elif cursor == 1:
+                        og_idx = (og_idx + 1) % len(OG_OPTIONS)
+                    elif cursor == 2:
+                        mode_idx = (mode_idx + 1) % len(MODE_OPTIONS)
+                    elif cursor == 3:
+                        stage_idx = (stage_idx + 1) % max_stage
+                elif event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_z):
+                    if cursor == 4:
+                        base_rules = DIFFICULTY_PRESETS[DIFFICULTY_KEYS[diff_idx]]
+                        if og_idx == 1:
+                            rules = apply_og_mode(base_rules, plus=False)
+                        elif og_idx == 2:
+                            rules = apply_og_mode(base_rules, plus=True)
+                        else:
+                            rules = base_rules
+                        return rules, is_endless, stage_idx
+                    else:
+                        # Permite avancar a opcao apertando Enter/Z na linha tambem
+                        if cursor == 0:
+                            diff_idx = (diff_idx + 1) % len(DIFFICULTY_KEYS)
+                        elif cursor == 1:
+                            og_idx = (og_idx + 1) % len(OG_OPTIONS)
+                        elif cursor == 2:
+                            mode_idx = (mode_idx + 1) % len(MODE_OPTIONS)
+                        elif cursor == 3:
+                            stage_idx = (stage_idx + 1) % max_stage
+
+        screen.fill(BACKGROUND_COLOR)
+
+        title_surf = title_font.render("KUROBON'S REVENGE", True, HUD_ACCENT_COLOR)
+        screen.blit(title_surf, title_surf.get_rect(center=(WIDTH // 2, 75)))
+
+        diff_label = DIFFICULTY_PRESETS[DIFFICULTY_KEYS[diff_idx]].name
+        stage_label = (
+            f"LEVEL {stage_idx + 1}"
+            if is_endless
+            else f"{WORLD_1_STAGES[stage_idx].code} ({WORLD_1_STAGES[stage_idx].name})"
+        )
+
+        rows = [
+            f"DIFFICULTY : < {diff_label} >",
+            f"OG MODIFIER: < {OG_OPTIONS[og_idx]} >",
+            f"GAME MODE  : < {MODE_OPTIONS[mode_idx]} >",
+            f"STAGE      : < {stage_label} >",
+            "[ START GAME ]",
+        ]
+
+        for i, label in enumerate(rows):
+            selected = i == cursor
+            prefix = "> " if selected else "  "
+            color = (255, 220, 80) if selected else HUD_TEXT_COLOR
+            surf = item_font.render(prefix + label, True, color)
+            screen.blit(surf, surf.get_rect(center=(WIDTH // 2, 185 + i * 52)))
+
+        hint_surf = hint_font.render(
+            "SETAS: Navegar/Alterar  |  Z/ENTER: Confirmar  |  ESC no jogo: Menu",
+            True,
+            (150, 150, 165),
+        )
+        screen.blit(hint_surf, hint_surf.get_rect(center=(WIDTH // 2, HEIGHT - 35)))
+
+        pygame.display.flip()
+        clock.tick(FPS)
 
 
 def main() -> None:
-    """Initialize Pygame and execute the primary 60 FPS game loop."""
+    """Initialize Pygame and run the menu + 60 FPS gameplay loop."""
     pygame.init()
     is_fullscreen = False
     screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE | pygame.SCALED)
@@ -80,114 +190,192 @@ def main() -> None:
     game_surface = pygame.Surface((WIDTH, GAME_HEIGHT))
     hud = HUD()
 
-    level = Level("1-1")
-    player = Player(1, 1)
-    bombs: list[Bomb] = []
-    powerups: list = []
-    enemies = spawn_enemies(level)
+    while True:
+        choice = _run_title_menu(screen, clock)
+        if choice is None:
+            break
 
-    running = True
+        rules, is_endless, start_stage = choice
+        session = GameSession(rules=rules, endless=is_endless, start_stage=start_stage)
 
-    while running:
-        # 1. Event Handling
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_r:
-                    enemies = _reset_stage_entities(
-                        level, player, bombs, powerups, full_reset=True
+        level, enemies = _build_level_and_enemies(session)
+        player = Player(*level.player_spawn, character="black", rules=rules)
+        bombs: list[Bomb] = []
+        powerups: list = []
+
+        in_match = True
+        while in_match:
+            now = pygame.time.get_ticks()
+            time_stopped = now < session.time_stop_until
+
+            time_left_sec: int | None = None
+            if rules.has_stage_timer:
+                if time_stopped:
+                    session.stage_start_ms += int(1000 / FPS)
+                elapsed_sec = (now - session.stage_start_ms) // 1000
+                time_left_sec = max(0, STAGE_TIME_LIMIT_SEC - elapsed_sec)
+                if time_left_sec == 0 and not player.is_busy:
+                    player.take_damage()
+
+            # 1. Event Handling
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    pygame.quit()
+                    sys.exit()
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:
+                        in_match = False
+                    elif event.key == pygame.K_r:
+                        session.stage_index = start_stage
+                        session.endless_level = start_stage + 1
+                        level, enemies = _load_stage_into(
+                            session, player, bombs, powerups, full_game_over=True
+                        )
+                    elif event.key == pygame.K_f:
+                        is_fullscreen = not is_fullscreen
+                        display_flags = (
+                            pygame.FULLSCREEN | pygame.SCALED
+                            if is_fullscreen
+                            else pygame.RESIZABLE | pygame.SCALED
+                        )
+                        screen = pygame.display.set_mode((WIDTH, HEIGHT), display_flags)
+                    elif event.key == pygame.K_z and not player.is_busy:
+                        if len(bombs) < player.max_bombs:
+                            col = player.rect.centerx // TILE_SIZE
+                            row = player.rect.centery // TILE_SIZE
+                            if not any(b.col == col and b.row == row for b in bombs):
+                                bombs.append(
+                                    Bomb(
+                                        col,
+                                        row,
+                                        player.effective_fire_range,
+                                        remote=player.has_remote,
+                                        rules=rules,
+                                    )
+                                )
+                                player.idle_time = 0
+                    elif event.key == pygame.K_x and not player.is_busy and player.has_remote:
+                        for bomb in bombs:
+                            if bomb.remote and not bomb.exploding:
+                                bomb.detonate(level, bombs, powerups)
+                                break
+                    elif event.key == pygame.K_c and player.louie is not None and not player.is_busy:
+                        player.louie.trigger_ability(player.direction)
+                    elif event.key == pygame.K_l and not player.is_busy:
+                        player.mount_louie("green")
+                    elif event.key == pygame.K_v and player.louie is not None and not player.is_busy:
+                        player.dismount_louie()
+
+            if not in_match:
+                break
+
+            # 2. Entity & Input Updates
+            level.update()
+            player.handle_input(level.grid, bombs)
+            player.update()
+
+            if (
+                player.skull_curse == "auto_bomb"
+                and not player.is_busy
+                and len(bombs) < player.max_bombs
+            ):
+                col = player.rect.centerx // TILE_SIZE
+                row = player.rect.centery // TILE_SIZE
+                if not any(b.col == col and b.row == row for b in bombs):
+                    bombs.append(
+                        Bomb(
+                            col,
+                            row,
+                            player.effective_fire_range,
+                            remote=player.has_remote,
+                            rules=rules,
+                        )
                     )
-                elif event.key == pygame.K_f:
-                    is_fullscreen = not is_fullscreen
-                    display_flags = (
-                        pygame.FULLSCREEN | pygame.SCALED
-                        if is_fullscreen
-                        else pygame.RESIZABLE | pygame.SCALED
+
+            for bomb in bombs:
+                bomb.update(level, bombs, powerups, enemies)
+                player.update_bomb_solidity(bombs)
+
+            # 3. Power-Up Collection
+            if not player.is_busy:
+                for powerup in powerups[:]:
+                    if not powerup.destroyed and powerup.rect.collidepoint(player.rect.center):
+                        powerup.apply_to(player, session)
+                        powerups.remove(powerup)
+
+            # 4. Explosion & Enemy Collisions
+            player.check_explosion_collision(bombs)
+
+            for enemy in enemies:
+                if not time_stopped:
+                    enemy.update(level.grid, bombs)
+                enemy.check_explosion_collision(bombs)
+                if enemy.alive and not player.is_busy and player.rect.colliderect(enemy.rect):
+                    player.take_damage()
+
+            enemies = [e for e in enemies if e.alive]
+
+            # 5. Death & Stage Exit Checks
+            if not player.alive:
+                if rules.reset_run_on_death or player.lives <= 0:
+                    session.stage_index = 0
+                    session.endless_level = 1
+                    level, enemies = _load_stage_into(
+                        session, player, bombs, powerups, full_game_over=True
                     )
-                    screen = pygame.display.set_mode((WIDTH, HEIGHT), display_flags)
-                elif event.key == pygame.K_z and not player.is_busy:
-                    if len(bombs) < player.max_bombs:
-                        col = player.rect.centerx // TILE_SIZE
-                        row = player.rect.centery // TILE_SIZE
-                        if not any(b.col == col and b.row == row for b in bombs):
-                            bombs.append(Bomb(col, row, player.fire_range))
-                            player.idle_time = 0
-
-        # 2. Entity & Input Updates
-        level.update()
-        player.handle_input(level.grid, bombs)
-        player.update()
-
-        for bomb in bombs:
-            bomb.update(level, bombs, powerups)
-            player.update_bomb_solidity(bombs)
-
-        for powerup in powerups:
-            powerup.update()
-        powerups[:] = [pu for pu in powerups if not pu.finished]
-
-        # 3. Power-Up Collection
-        if not player.is_busy:
-            for powerup in powerups[:]:
-                if not powerup.destroyed and powerup.rect.collidepoint(player.rect.center):
-                    powerup.apply(player)
-                    print(
-                        f"Power-up [{powerup.kind.upper()}]! "
-                        f"Bombs: {player.max_bombs} | Fire: {player.fire_range} | Speed: {player.speed_level}"
+                else:
+                    level, enemies = _load_stage_into(
+                        session, player, bombs, powerups, full_game_over=False
                     )
-                    powerups.remove(powerup)
 
-        # 4. Explosion & Enemy Collisions
-        player.check_explosion_collision(bombs)
+            if player.victory_finished:
+                if session.endless:
+                    session.endless_level += 1
+                else:
+                    session.stage_index = (session.stage_index + 1) % len(WORLD_1_STAGES)
+                level, enemies = _load_stage_into(
+                    session, player, bombs, powerups, full_game_over=False
+                )
+            elif not player.is_busy:
+                if level.is_boss:
+                    boss_alive = any(getattr(e, "is_boss", False) and e.alive for e in enemies)
+                    if not boss_alive:
+                        player.start_victory()
+                else:
+                    exit_rect = level.get_exit_rect()
+                    if exit_rect and exit_rect.collidepoint(player.rect.center):
+                        player.start_victory()
 
-        for enemy in enemies:
-            enemy.update(level.grid, bombs)
-            enemy.check_explosion_collision(bombs)
-            if enemy.alive and not player.is_busy and player.rect.colliderect(enemy.rect):
-                player.start_death()
+            bombs = [b for b in bombs if not b.finished]
 
-        enemies = [e for e in enemies if e.alive]
+            # 6. Render Pipeline com Camera para mapas maiores que 13x11
+            map_w = level.cols * TILE_SIZE
+            map_h = level.rows * TILE_SIZE
+            world_surface = pygame.Surface((map_w, map_h))
+            world_surface.fill(BACKGROUND_COLOR)
 
-        # 5. Death & Stage Exit Checks
-        if not player.alive:
-            print("Player took damage")
-            enemies = _reset_stage_entities(
-                level, player, bombs, powerups, full_reset=True
-            )
+            level.draw(world_surface)
+            for powerup in powerups:
+                if not powerup.destroyed:
+                    powerup.draw(world_surface)
+            for bomb in bombs:
+                bomb.draw(world_surface)
+            for powerup in powerups:
+                if powerup.destroyed:
+                    powerup.draw(world_surface)
+            player.draw(world_surface)
+            for enemy in enemies:
+                enemy.draw(world_surface)
 
-        if player.victory_finished:
-            enemies = _reset_stage_entities(
-                level, player, bombs, powerups, full_reset=False
-            )
-        elif not player.is_busy:
-            exit_rect = level.get_exit_rect()
-            if exit_rect and exit_rect.collidepoint(player.rect.center):
-                print(f"Level {level.stage_id} Clear! Congratulations!")
-                player.start_victory()
+            cam_x = max(0, min(player.rect.centerx - WIDTH // 2, map_w - WIDTH))
+            cam_y = max(0, min(player.rect.centery - GAME_HEIGHT // 2, map_h - GAME_HEIGHT))
+            game_surface.blit(world_surface, (-cam_x, -cam_y))
 
-        bombs = [b for b in bombs if not b.finished]
+            hud.draw(screen, level, player, time_left_sec)
+            screen.blit(game_surface, (0, HUD_HEIGHT))
 
-        # 6. Render Pipeline (Bottom-to-Top Layering)
-        game_surface.fill(BACKGROUND_COLOR)
-        level.draw(game_surface)
-        for powerup in powerups:
-            if not powerup.destroyed:
-                powerup.draw(game_surface)
-        for bomb in bombs:
-            bomb.draw(game_surface)
-        for powerup in powerups:
-            if powerup.destroyed:
-                powerup.draw(game_surface)
-        player.draw(game_surface)
-        for enemy in enemies:
-            enemy.draw(game_surface)
-
-        hud.draw(screen, level, player)
-        screen.blit(game_surface, (0, HUD_HEIGHT))
-
-        pygame.display.flip()
-        clock.tick(FPS)
+            pygame.display.flip()
+            clock.tick(FPS)
 
     pygame.quit()
     sys.exit()

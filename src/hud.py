@@ -1,8 +1,4 @@
-"""Top Heads-Up Display (HUD) renderer for Kurobon's Revenge.
-
-Renders the status bar pinned above the game grid, showing the active stage
-identifier and current upgrade levels for bomb capacity, blast radius, and speed.
-"""
+"""Top Heads-Up Display (HUD) renderer for Kurobon's Revenge."""
 
 import pygame
 
@@ -14,38 +10,39 @@ from src.settings import (
     WIDTH,
 )
 
-# Visual constants for the top HUD bar
 HUD_FONT_FAMILY = "consolas"
-HUD_FONT_SIZE = 15
+HUD_FONT_SIZE = 14
 HUD_BORDER_THICKNESS = 2
 MAX_STAT_DISPLAY = 9
 
 
 class HUD:
-    """Renders the top status bar with stage progress and player stat counters."""
+    """Renders the top status bar with stage code, lives, heart shield, stats, and timer."""
 
     def __init__(self) -> None:
-        """Initialize the monospace HUD font and static background bar geometry."""
         self.font = pygame.font.SysFont(HUD_FONT_FAMILY, HUD_FONT_SIZE, bold=True)
         self.bar_rect = pygame.Rect(0, 0, WIDTH, HUD_HEIGHT)
 
-    def _format_status_text(self, level, player) -> str:
-        """Build the formatted status string from current level and player stats."""
+    def _format_status_text(self, level, player, time_left_sec: int | None = None) -> str:
+        heart_tag = " [♥]" if getattr(player, "has_heart", False) else ""
+        skull_tag = " [SKULL]" if getattr(player, "skull_curse", None) else ""
+        time_tag = f"  |  T:{time_left_sec:03d}" if time_left_sec is not None else ""
         return (
-            f"STAGE {level.stage_id}  |  "
-            f"BOMB: {player.max_bombs}/{MAX_STAT_DISPLAY}  |  "
-            f"FIRE: {player.fire_range}/{MAX_STAT_DISPLAY}  |  "
-            f"SPD: {player.speed_level}/{MAX_STAT_DISPLAY}"
+            f"{level.stage_code} | "
+            f"LIFE:{player.lives}{heart_tag} | "
+            f"B:{player.max_bombs}/{MAX_STAT_DISPLAY} "
+            f"F:{player.effective_fire_range}/{MAX_STAT_DISPLAY} "
+            f"S:{player.speed_level}/{MAX_STAT_DISPLAY}"
+            f"{skull_tag}{time_tag}"
         )
 
-    def draw(self, surface: pygame.Surface, level, player) -> None:
-        """Draw the HUD background bar, accent divider, and centered status text.
-
-        Args:
-            surface: Target display surface where the HUD is blitted at (0, 0).
-            level: Active Level instance providing the current ``stage_id``.
-            player: Active Player instance providing current upgrade counters.
-        """
+    def draw(
+        self,
+        surface: pygame.Surface,
+        level,
+        player,
+        time_left_sec: int | None = None,
+    ) -> None:
         pygame.draw.rect(surface, HUD_BG_COLOR, self.bar_rect)
         pygame.draw.line(
             surface,
@@ -55,7 +52,7 @@ class HUD:
             HUD_BORDER_THICKNESS,
         )
 
-        hud_text = self._format_status_text(level, player)
+        hud_text = self._format_status_text(level, player, time_left_sec)
         text_surface = self.font.render(hud_text, True, HUD_TEXT_COLOR)
         text_rect = text_surface.get_rect(center=(WIDTH // 2, HUD_HEIGHT // 2))
         surface.blit(text_surface, text_rect)
