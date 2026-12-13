@@ -1,4 +1,4 @@
-"""Top Heads-Up Display (HUD) renderer for Kurobon's Revenge."""
+"""Renderizador da barra superior de informações (HUD) de Kurobon's Revenge."""
 
 import pygame
 
@@ -17,13 +17,14 @@ MAX_STAT_DISPLAY = 9
 
 
 class HUD:
-    """Renders the top status bar with stage code, lives, heart shield, stats, and timer."""
+    """Desenha a barra superior com código da fase, vidas, coração, atributos e tempo."""
 
     def __init__(self) -> None:
         self.font = pygame.font.SysFont(HUD_FONT_FAMILY, HUD_FONT_SIZE, bold=True)
         self.bar_rect = pygame.Rect(0, 0, WIDTH, HUD_HEIGHT)
 
     def _format_status_text(self, level, player, time_left_sec: int | None = None) -> str:
+        """Formata a linha de texto exibida na barra superior."""
         heart_tag = " [♥]" if getattr(player, "has_heart", False) else ""
         skull_tag = " [SKULL]" if getattr(player, "skull_curse", None) else ""
         time_tag = f"  |  T:{time_left_sec:03d}" if time_left_sec is not None else ""
@@ -43,6 +44,7 @@ class HUD:
         player,
         time_left_sec: int | None = None,
     ) -> None:
+        """Renderiza o fundo, a borda inferior e os dados atuais da partida no HUD."""
         pygame.draw.rect(surface, HUD_BG_COLOR, self.bar_rect)
         pygame.draw.line(
             surface,

@@ -1,4 +1,4 @@
-"""Power-up entities, item pool filtering, and effect application."""
+"""Entidades de power-up, filtragem do catálogo por regras e aplicação de efeitos."""
 
 import os
 import random
@@ -21,7 +21,7 @@ OG_PLUS_ALLOWED_SPECIALS = frozenset({
 
 @dataclass(frozen=True)
 class ItemSpec:
-    """Metadata describing a single power-up, bonus, or hazard item."""
+    """Metadados que descrevem um power-up, bônus de pontuação ou armadilha."""
 
     item_id: str
     category: str
@@ -59,7 +59,7 @@ ITEM_CATALOG: dict[str, ItemSpec] = {
 
 
 def roll_item_id(rules: GameRules) -> str:
-    """Select a weighted random item ID allowed by the active GameRules."""
+    """Sorteia aleatoriamente (com pesos) um item permitido pelas GameRules ativas."""
     candidates: list[ItemSpec] = []
     for spec in ITEM_CATALOG.values():
         if spec.category == "basic" and not rules.allow_basic_powerups:
@@ -85,7 +85,7 @@ def roll_item_id(rules: GameRules) -> str:
 
 
 class PowerUp:
-    """Represents a collectible item spawned from a destroyed soft block."""
+    """Representa um item coletável revelado após a quebra de um bloco destrutível."""
 
     _sprites: dict[str, list[pygame.Surface]] = {}
     _destroy_frames: list[pygame.Surface] = []
@@ -112,6 +112,7 @@ class PowerUp:
 
     @classmethod
     def _ensure_assets_loaded(cls) -> None:
+        """Carrega uma única vez os ícones dos itens e os quadros de queima."""
         if cls._assets_loaded:
             return
         cls._assets_loaded = True
@@ -133,7 +134,6 @@ class PowerUp:
                 if frames:
                     cls._sprites[item_id] = frames
 
-        # item_destroy.png (192x64): 6 frames de 32x32 na linha de cima (y=0)
         destroy_path = os.path.join(base_dir, "assets", "sprites", "item_destroy.png")
         if os.path.exists(destroy_path):
             d_sheet = pygame.image.load(destroy_path).convert_alpha()
@@ -148,11 +148,13 @@ class PowerUp:
                     )
 
     def trigger_destroy(self) -> None:
+        """Inicia a animação de destruição do item quando atingido por uma explosão."""
         if not self.destroyed:
             self.destroyed = True
             self.destroy_start = pygame.time.get_ticks()
 
     def apply_to(self, player, game_state=None) -> None:
+        """Aplica o efeito do item coletado ao jogador ou à sessão de partida."""
         self.collected = True
         spec = ITEM_CATALOG.get(self.item_id)
 
@@ -193,7 +195,7 @@ class PowerUp:
             game_state.score += spec.points
 
     def draw(self, surface: pygame.Surface) -> None:
-        """Render the power-up icon, or its burn-away animation if hit by fire."""
+        """Renderiza o ícone piscante do item ou sua animação de queima."""
         if self.collected:
             return
 

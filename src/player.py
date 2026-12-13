@@ -1,4 +1,4 @@
-"""Player entity, sprite animation pipeline, and item/collision logic for Kurobon's Revenge."""
+"""Entidade do jogador, pipeline de animação e lógica de itens/colisão."""
 
 import os
 import random
@@ -6,12 +6,14 @@ import pygame
 from src.louies import LouieMount, PIXEL_SCALE
 from src.difficulty import GameRules
 from src.settings import (
+    FPS,
     INITIAL_BOMBS,
     INITIAL_FIRE,
     INITIAL_LIVES,
     INITIAL_SPEED,
     PLAYER_COLOR,
     SOLID_TILES,
+    TILE_EXIT,
     TILE_HARD_WALL,
     TILE_SIZE,
     TILE_SOFT_BLOCK,
@@ -23,25 +25,29 @@ SPRITE_SRC_W = 24
 SPRITE_PAD_X = 7
 SPRITE_SCALE = PIXEL_SCALE
 BUBBLE_SCALE = 2
-SLEEP_STAGE_FRAMES = 20
+DEFAULT_DT_MS = int(1000 / FPS)
 
 PLAYER_MARGIN = 4
 CORNER_SLIDE_TOLERANCE = 16
 
-IDLE_SLEEP_DELAY_FRAMES = 300
-DEATH_STEP_RATE = 0.075
-DEATH_HOLD_FRAMES = 55
-VICTORY_STEP_RATE = 0.09
-VICTORY_MAX_FRAMES = 90
-ZZZ_STEP_RATE = 0.04
-ZZZ_STAGES = ("z", "zZ", "zZz", "Zzz")
+# Temporização das animações em milissegundos (independente do FPS)
+IDLE_SLEEP_DELAY_MS = 5000
+SLEEP_STAGE_MS = 340
+ZZZ_STEP_MS = 420
+DEATH_STEP_MS = 220
+DEATH_HOLD_MS = 900
+VICTORY_STEP_MS = 180
+VICTORY_DURATION_MS = 1500
+EMOTE_STEP_MS = 150
+WALK_BASE_STEP_MS = 135
+WALK_MIN_STEP_MS = 95
 
-TILE_EXIT = 3
-RIDING_EMOTES = ("win", "sleep", "breakdance")
+ZZZ_STAGES = ("z", "zZ", "zZz", "Zzz")
+RIDING_EMOTES = ("win", "sleep", "explode", "breakdance")
 
 
 class Player:
-    """Controllable protagonist entity with separate on-foot and Louie-riding animation states."""
+    """Protagonista controlável com estados de animação a pé e montado em Louie."""
 
     def __init__(
         self,
@@ -59,7 +65,7 @@ class Player:
         self.fire_range: int = INITIAL_FIRE
         self.speed_level: int = INITIAL_SPEED
 
-        # Item flags
+        # Flags de power-ups e estados especiais
         self.bomb_pass: bool = False
         self.wall_pass: bool = False
         self.has_remote: bool = False
@@ -89,25 +95,26 @@ class Player:
 
         self.direction: str = "down"
         self.moving: bool = False
-        self.idle_time: int = 0
+        self.idle_ms: int = 0
         self.anim_timer: float = 0.0
         self.anim_index: int = 0
         self.zzz_timer: float = 0.0
         self.zzz_index: int = 0
-        self.sleep_ticks: int = 0
+        self.sleep_ms: int = 0
 
         self.death_timer: float = 0.0
         self.death_index: int = 0
-        self.death_hold_timer: int = 0
+        self.death_hold_ms: int = 0
 
         self.victory_timer: float = 0.0
         self.victory_index: int = 0
-        self.victory_total_frames: int = 0
+        self.victory_elapsed_ms: int = 0
 
         self.zzz_font = pygame.font.SysFont("monospace", 13, bold=True)
         self.animations = self._load_animations()
 
     def _load_animations(self) -> dict | None:
+        """Carrega e organiza os quadros de animação da spritesheet do personagem."""
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         sheet_file = f"{self.character}_sheet.png"
         sprite_path = os.path.join(base_dir, "assets", "sprites", sheet_file)
@@ -155,45 +162,39 @@ class Player:
             }
 
         def bomber_map() -> dict:
-            # Sprites exclusivos do Bomberman sentado montado no Louie (Coluna 5, Linhas 0..2)
             riding = {
                 "down": [get_frame(5, 0)],
                 "up": [get_frame(5, 1)],
                 "left": [get_frame(5, 2)],
                 "right": [get_frame(5, 2, flip_x=True)],
             }
-            # Sprites direcionais perdendo o Louie / tomando hit montado (Coluna 4, Linhas 0..2)
             dismount_hit = {
                 "down": get_frame(4, 0),
                 "up": get_frame(4, 1),
                 "left": get_frame(4, 2),
                 "right": get_frame(4, 2, flip_x=True),
             }
-            # Comemorando / passando de fase montado no Louie (Linha 4, Cols 4..7)
             riding_win = [
                 get_frame(4, 4),
                 get_frame(5, 4),
                 get_frame(6, 4),
                 get_frame(7, 4),
             ]
-            # Vitoria ao passar de fase a pe (Linha 4, Cols 0..2 - circulo vermelho)
             stage_win = [
                 get_frame(0, 4),
                 get_frame(1, 4),
                 get_frame(2, 4),
                 get_frame(1, 4),
             ]
-            # Emote antigo do Shift + Cima a pe
             emote_win = [
                 get_frame(0, 0),
                 get_frame(4, 4),
                 get_frame(0, 0),
                 get_frame(4, 4),
             ]
-            # Emote a pe da Linha 5, Cols 0..3
             special_dance = [
                 get_frame(0, 5),
-                get_frame(1, 5, src_w=32, pad_x=7),
+                get_frame(1, 5, src_w=32, pad_x=0),
                 get_frame(2, 5),
                 get_frame(3, 5),
             ]
@@ -278,6 +279,7 @@ class Player:
 
     @staticmethod
     def _load_zzz_bubbles(base_dir: str) -> list:
+        """Carrega os sprites das bolhas de sono (Zzz) a partir da sheet principal."""
         path = os.path.join(base_dir, "assets", "sprites", "black_sheet.png")
         if not os.path.exists(path):
             return []
@@ -294,38 +296,49 @@ class Player:
 
     @property
     def is_riding(self) -> bool:
+        """Retorna True quando o jogador está montado em um Louie ativo."""
         return self.louie is not None and not self.louie.dismounting
 
     def _can_emote(self) -> bool:
+        """Verifica se o jogador está livre para executar emotes direcionais."""
         if self.louie is None:
             return True
         return not (self.louie.dismounting or self.louie.is_busy_action)
 
     @property
     def effective_fire_range(self) -> int:
+        """Retorna o alcance efetivo das explosões considerando a maldição da caveira."""
         return 1 if self.skull_curse == "min_fire" else self.fire_range
 
     @property
     def speed(self) -> float:
+        """Retorna a velocidade de deslocamento atual em pixels por quadro."""
         if self.skull_curse == "slow":
             return 1.6
         return 2.5 + (self.speed_level - 1) * 0.45
 
     @property
     def is_invincible(self) -> bool:
-        return pygame.time.get_ticks() < self.invincible_until
+        """Indica se o jogador possui invencibilidade temporária ativa."""
+        now = pygame.time.get_ticks()
+        shield_active = self.louie is not None and self.louie.is_shielded
+        return now < self.invincible_until or shield_active
 
     @property
     def is_busy(self) -> bool:
+        """Indica se o jogador está morto, morrendo ou comemorando vitória."""
         return not self.alive or self.dying or self.winning
 
     def apply_skull_curse(self) -> None:
+        """Aplica aleatoriamente uma das três penalidades temporárias do item Skull."""
         self.skull_curse = random.choice(["slow", "auto_bomb", "min_fire"])
 
     def clear_skull_curse(self) -> None:
+        """Remove a maldição da caveira ativa."""
         self.skull_curse = None
 
     def set_spawn(self, col: int, row: int) -> None:
+        """Reposiciona o jogador na célula (col, row) de nascimento da fase."""
         self.start_x = (col * TILE_SIZE) + PLAYER_MARGIN
         self.start_y = (row * TILE_SIZE) + PLAYER_MARGIN
         self.x = float(self.start_x)
@@ -333,7 +346,30 @@ class Player:
         self.rect.x = self.start_x
         self.rect.y = self.start_y
 
+    def _clear_collected_upgrades(self) -> None:
+        """Remove montaria e todos os power-ups acumulados (punição ou Game Over)."""
+        self.bomb_pass = False
+        self.wall_pass = False
+        self.has_remote = False
+        self.can_kick = False
+        self.has_heart = False
+        self.max_bombs = INITIAL_BOMBS
+        self.fire_range = INITIAL_FIRE
+        self.speed_level = INITIAL_SPEED
+        self.louie = None
+        self.parked_louies.clear()
+
+    def trigger_out_of_bounds_fall(self) -> None:
+        """Aplica punição máxima ao saltar para fora da fase: perde pet, itens e 1 vida."""
+        if self.is_busy:
+            return
+        self._clear_collected_upgrades()
+        self.invincible_until = 0
+        self.lives = max(0, self.lives - 1)
+        self.start_death()
+
     def take_damage(self) -> None:
+        """Processa dano recebido priorizando Louie, depois Heart e por fim perda de vida."""
         if self.is_busy or self.is_invincible:
             return
         if self.louie is not None and not self.louie.dismounting:
@@ -350,15 +386,17 @@ class Player:
         self.start_death()
 
     def start_death(self) -> None:
+        """Inicia a sequência de derrota do jogador."""
         if not self.dying and self.alive and not self.winning:
             self.dying = True
             self.moving = False
             self.active_emote = None
             self.death_timer = 0.0
             self.death_index = 0
-            self.death_hold_timer = 0
+            self.death_hold_ms = 0
 
     def start_victory(self) -> None:
+        """Inicia a animação de comemoração ao concluir a fase."""
         if not self.winning and not self.victory_finished and not self.dying and self.alive:
             self.winning = True
             self.victory_finished = False
@@ -366,33 +404,45 @@ class Player:
             self.active_emote = None
             self.victory_timer = 0.0
             self.victory_index = 0
-            self.victory_total_frames = 0
+            self.victory_elapsed_ms = 0
 
-    def _advance_zzz_timer(self) -> None:
-        self.sleep_ticks += 1
-        self.zzz_timer += ZZZ_STEP_RATE
-        if self.zzz_timer >= 1.0:
-            self.zzz_timer = 0.0
-            self.zzz_index = (self.zzz_index + 1) % len(ZZZ_STAGES)
+    def _advance_zzz_timer(self, dt_ms: int) -> None:
+        """Avança o estágio de sono e o ciclo das bolhas Zzz em milissegundos."""
+        step_ms = max(0, dt_ms)
+        self.sleep_ms += step_ms
+        self.zzz_timer += step_ms
+        if self.zzz_timer >= ZZZ_STEP_MS:
+            steps = int(self.zzz_timer // ZZZ_STEP_MS)
+            self.zzz_timer %= ZZZ_STEP_MS
+            self.zzz_index = (self.zzz_index + steps) % len(ZZZ_STAGES)
 
-    def update(self) -> None:
+    def update(self, dt_ms: int = DEFAULT_DT_MS) -> None:
+        """Atualiza temporizadores de estado, montaria Louie, sono e reembarque."""
+        step_ms = max(0, dt_ms)
+
         if self.dying:
-            self._update_death_animation()
+            self._update_death_animation(step_ms)
             return
         if self.winning:
-            self._update_victory_animation()
+            self._update_victory_animation(step_ms)
             return
 
         if self.louie is not None:
-            self.louie.update_animation(self.moving, active_emote=self.active_emote)
+            self.louie.update_animation(
+                self.moving,
+                active_emote=self.active_emote,
+                dt_ms=step_ms,
+            )
             self.louie.update_actions(
                 self,
                 getattr(self, "_last_grid", None),
                 getattr(self, "_last_bombs", None),
+                level=getattr(self, "_last_level", None),
+                dt_ms=step_ms,
             )
-            if self.louie.is_vanish_finished():
+            if self.louie is not None and self.louie.is_vanish_finished():
                 self.louie = None
-            elif self.louie.dashing:
+            elif self.louie is not None and self.louie.dashing:
                 if pygame.time.get_ticks() >= self.louie.dash_until:
                     self.louie.dashing = False
                 elif hasattr(self, "_last_grid"):
@@ -404,27 +454,29 @@ class Player:
 
         if self.active_emote and self._can_emote():
             if self.active_emote == "sleep":
-                self._advance_zzz_timer()
+                self._advance_zzz_timer(step_ms)
             else:
-                self.anim_timer += 0.12
-                if self.anim_timer >= 1.0:
-                    self.anim_timer = 0.0
+                emote_step = 260.0 if (self.is_riding and self.active_emote == "explode") else EMOTE_STEP_MS
+                self.anim_timer += step_ms
+                if self.anim_timer >= emote_step:
+                    steps = int(self.anim_timer // emote_step)
+                    self.anim_timer %= emote_step
                     frames = self.animations[self.active_emote] if self.animations else [None]
-                    if self.active_emote == "explode":
-                        self.anim_index = min(self.anim_index + 1, len(frames) - 1)
+                    if self.active_emote == "explode" and not self.is_riding:
+                        self.anim_index = min(self.anim_index + steps, len(frames) - 1)
                     else:
-                        self.anim_index = (self.anim_index + 1) % len(frames)
+                        self.anim_index = (self.anim_index + steps) % 48
             return
 
         if not self.moving and not self.is_riding:
-            self.idle_time += 1
-            if self.idle_time >= IDLE_SLEEP_DELAY_FRAMES:
-                self._advance_zzz_timer()
+            self.idle_ms += step_ms
+            if self.idle_ms >= IDLE_SLEEP_DELAY_MS:
+                self._advance_zzz_timer(step_ms)
         else:
-            self.idle_time = 0
+            self.idle_ms = 0
             self.zzz_timer = 0.0
             self.zzz_index = 0
-            self.sleep_ticks = 0
+            self.sleep_ms = 0
 
         if self.louie is None and not self.is_busy:
             now = pygame.time.get_ticks()
@@ -434,34 +486,39 @@ class Player:
                     self.louie = parked
                     break
 
-    def _update_death_animation(self) -> None:
+    def _update_death_animation(self, dt_ms: int) -> None:
+        """Avança os quadros de morte e aguarda antes de sinalizar o fim da vida."""
         last_idx = len(self.animations["death"]) - 1 if self.animations else 0
         if self.death_index < last_idx:
-            self.death_timer += DEATH_STEP_RATE
-            if self.death_timer >= 1.0:
-                self.death_timer = 0.0
-                self.death_index += 1
+            self.death_timer += dt_ms
+            if self.death_timer >= DEATH_STEP_MS:
+                steps = int(self.death_timer // DEATH_STEP_MS)
+                self.death_timer %= DEATH_STEP_MS
+                self.death_index = min(self.death_index + steps, last_idx)
         else:
-            self.death_hold_timer += 1
-            if self.death_hold_timer >= DEATH_HOLD_FRAMES:
+            self.death_hold_ms += dt_ms
+            if self.death_hold_ms >= DEATH_HOLD_MS:
                 self.dying = False
                 self.alive = False
 
-    def _update_victory_animation(self) -> None:
-        self.victory_total_frames += 1
+    def _update_victory_animation(self, dt_ms: int) -> None:
+        """Avança a pose de vitória por um tempo fixo antes de carregar a próxima fase."""
+        self.victory_elapsed_ms += dt_ms
         if self.louie is not None and not self.louie.dismounting:
-            self.louie.update_animation(False, active_emote="win")
+            self.louie.update_animation(False, active_emote="win", dt_ms=dt_ms)
         win_len = len(self.animations["stage_win"]) if self.animations else 4
         if self.victory_index < win_len * 2:
-            self.victory_timer += VICTORY_STEP_RATE
-            if self.victory_timer >= 1.0:
-                self.victory_timer = 0.0
-                self.victory_index += 1
-        if self.victory_total_frames >= VICTORY_MAX_FRAMES:
+            self.victory_timer += dt_ms
+            if self.victory_timer >= VICTORY_STEP_MS:
+                steps = int(self.victory_timer // VICTORY_STEP_MS)
+                self.victory_timer %= VICTORY_STEP_MS
+                self.victory_index += steps
+        if self.victory_elapsed_ms >= VICTORY_DURATION_MS:
             self.winning = False
             self.victory_finished = True
 
     def _is_tile_blocking(self, tile: int) -> bool:
+        """Retorna True se o código de célula impedir a passagem do jogador."""
         if tile == TILE_HARD_WALL:
             return True
         if tile == TILE_SOFT_BLOCK:
@@ -469,12 +526,15 @@ class Player:
         return tile in SOLID_TILES and tile != TILE_EXIT
 
     def _try_corner_slide_x(self, dx: float, level_grid: list[list[int]], bombs: list) -> None:
+        """Suaviza a entrada em corredores perpendiculares durante movimento horizontal."""
         if self.rules and not self.rules.enable_corner_sliding:
             return
         rows = len(level_grid)
         cols = len(level_grid[0])
         center_row = self.rect.centery // TILE_SIZE
-        target_col = (self.rect.right + 2) // TILE_SIZE if dx > 0 else (self.rect.left - 2) // TILE_SIZE
+        target_col = (
+            (self.rect.right + 2) // TILE_SIZE if dx > 0 else (self.rect.left - 2) // TILE_SIZE
+        )
         if not (0 <= center_row < rows and 0 <= target_col < cols):
             return
         if self._is_tile_blocking(level_grid[center_row][target_col]):
@@ -490,12 +550,15 @@ class Player:
                 self.rect.y = round(self.y)
 
     def _try_corner_slide_y(self, dy: float, level_grid: list[list[int]], bombs: list) -> None:
+        """Suaviza a entrada em corredores perpendiculares durante movimento vertical."""
         if self.rules and not self.rules.enable_corner_sliding:
             return
         rows = len(level_grid)
         cols = len(level_grid[0])
         center_col = self.rect.centerx // TILE_SIZE
-        target_row = (self.rect.bottom + 2) // TILE_SIZE if dy > 0 else (self.rect.top - 2) // TILE_SIZE
+        target_row = (
+            (self.rect.bottom + 2) // TILE_SIZE if dy > 0 else (self.rect.top - 2) // TILE_SIZE
+        )
         if not (0 <= target_row < rows and 0 <= center_col < cols):
             return
         if self._is_tile_blocking(level_grid[target_row][center_col]):
@@ -511,15 +574,22 @@ class Player:
                 self.rect.x = round(self.x)
 
     def _try_kick_bomb(self, dx: float, dy: float, bombs: list) -> None:
+        """Chuta bombas sólidas no solo caso o jogador possua o power-up Bomb Kick."""
         if not self.can_kick:
             return
         dir_x = 1 if dx > 0 else (-1 if dx < 0 else 0)
         dir_y = 1 if dy > 0 else (-1 if dy < 0 else 0)
         for bomb in bombs:
-            if bomb.solid and not bomb.exploding and self.rect.colliderect(bomb.tile_rect):
+            if (
+                bomb.solid
+                and not bomb.exploding
+                and not getattr(bomb, "airborne", False)
+                and self.rect.colliderect(bomb.tile_rect)
+            ):
                 bomb.kick(dir_x, dir_y)
 
     def move(self, dx: float, dy: float, level_grid: list[list[int]], bombs: list) -> None:
+        """Desloca o jogador nos eixos X e Y resolvendo paredes, bombas e corner sliding."""
         if self.is_busy:
             return
         if dx != 0:
@@ -542,12 +612,17 @@ class Player:
                     self._try_corner_slide_y(dy, level_grid, bombs)
 
     def update_bomb_solidity(self, bombs: list) -> None:
+        """Torna sólidas as bombas plantadas assim que o jogador sai de cima delas."""
         for bomb in bombs:
+            if getattr(bomb, "airborne", False):
+                bomb.solid = False
+                continue
             if not bomb.solid and not bomb.exploding:
                 if not self.rect.colliderect(bomb.tile_rect):
                     bomb.solid = True
 
     def check_collision(self, level_grid: list[list[int]], bombs: list) -> bool:
+        """Verifica sobreposição com paredes sólidas e bombas firmes no chão."""
         for row_index, row in enumerate(level_grid):
             for col_index, tile in enumerate(row):
                 if self._is_tile_blocking(tile):
@@ -558,12 +633,17 @@ class Player:
                         return True
         if not self.bomb_pass:
             for bomb in bombs:
-                if bomb.solid and not bomb.exploding:
+                if (
+                    bomb.solid
+                    and not bomb.exploding
+                    and not getattr(bomb, "airborne", False)
+                ):
                     if self.rect.colliderect(bomb.tile_rect):
                         return True
         return False
 
     def check_explosion_collision(self, bombs: list) -> None:
+        """Aplica dano caso o jogador toque em qualquer célula de chama ativa."""
         if self.is_busy or self.is_invincible:
             return
         for bomb in bombs:
@@ -575,6 +655,7 @@ class Player:
                         return
 
     def reset(self, full_game_over: bool = False) -> None:
+        """Restaura posição e estados transitórios (ou todos os atributos em Game Over)."""
         self.x = float(self.start_x)
         self.y = float(self.start_y)
         self.rect.x = self.start_x
@@ -591,40 +672,37 @@ class Player:
 
         if full_game_over:
             self.lives = INITIAL_LIVES
-            self.bomb_pass = False
-            self.wall_pass = False
-            self.has_remote = False
-            self.can_kick = False
-            self.has_heart = False
-            self.max_bombs = INITIAL_BOMBS
-            self.fire_range = INITIAL_FIRE
-            self.speed_level = INITIAL_SPEED
-            self.louie = None
+            self._clear_collected_upgrades()
 
         self.direction = "down"
         self.moving = False
-        self.idle_time = 0
+        self.idle_ms = 0
         self.anim_timer = 0.0
         self.anim_index = 0
         self.zzz_timer = 0.0
         self.zzz_index = 0
-        self.sleep_ticks = 0
+        self.sleep_ms = 0
         self.death_timer = 0.0
         self.death_index = 0
-        self.death_hold_timer = 0
+        self.death_hold_ms = 0
         self.victory_timer = 0.0
         self.victory_index = 0
-        self.victory_total_frames = 0
+        self.victory_elapsed_ms = 0
 
     def mount_louie(self, variant: str = "green") -> None:
+        """Monta o jogador em uma nova instância da variante de Louie especificada."""
         self.louie = LouieMount(variant=variant)
         self.active_emote = None
 
     def dismount_louie(self) -> None:
+        """Desmonta manualmente o Louie atual, deixando-o estacionado na arena."""
         if self.louie is None or self.louie.dismounting:
             return
         parked = self.louie
         parked.dashing = False
+        parked.jumping = False
+        parked.jump_out_of_bounds = False
+        parked.jump_windup_until = 0
         parked.rect = self.rect.copy()
         parked.direction = self.direction
         parked.remount_cooldown_until = pygame.time.get_ticks() + 1200
@@ -634,9 +712,17 @@ class Player:
         self.active_emote = None
         self.dismount_hop_until = pygame.time.get_ticks() + 260
 
-    def handle_input(self, level_grid: list[list[int]], bombs: list) -> None:
+    def handle_input(
+        self,
+        level_grid: list[list[int]],
+        bombs: list,
+        dt_ms: int = DEFAULT_DT_MS,
+        level=None,
+    ) -> None:
+        """Lê o teclado para emotes (Shift + Setas) ou movimento direcional."""
         self._last_grid = level_grid
         self._last_bombs = bombs
+        self._last_level = level
         if self.is_busy:
             return
         if self.louie is not None and self.louie.is_busy_action:
@@ -652,13 +738,13 @@ class Player:
 
         if shift_held and self._can_emote():
             self.moving = False
-            self.idle_time = 0
+            self.idle_ms = 0
             chosen_emote = None
             if up:
                 chosen_emote = "win"
             elif down:
                 chosen_emote = "sleep"
-            elif left and not self.is_riding:
+            elif left:
                 chosen_emote = "explode"
             elif right:
                 chosen_emote = "breakdance"
@@ -668,7 +754,7 @@ class Player:
                 self.anim_index = 0
                 self.zzz_timer = 0.0
                 self.zzz_index = 0
-                self.sleep_ticks = 0
+                self.sleep_ms = 0
             return
 
         if self.active_emote is not None:
@@ -677,7 +763,7 @@ class Player:
             self.anim_index = 0
             self.zzz_timer = 0.0
             self.zzz_index = 0
-            self.sleep_ticks = 0
+            self.sleep_ms = 0
 
         dx = 0.0
         dy = 0.0
@@ -696,13 +782,18 @@ class Player:
 
         if dx != 0 or dy != 0:
             self.moving = True
-            self.idle_time = 0
+            self.idle_ms = 0
             self.move(dx, dy, level_grid, bombs)
             if not self.is_riding:
-                self.anim_timer += 0.18 + (self.speed_level * 0.02)
-                if self.anim_timer >= 1.0:
-                    self.anim_timer = 0.0
-                    self.anim_index = (self.anim_index + 1) % 4
+                walk_step_ms = max(
+                    WALK_MIN_STEP_MS,
+                    WALK_BASE_STEP_MS - (self.speed_level - 1) * 5,
+                )
+                self.anim_timer += max(0, dt_ms)
+                if self.anim_timer >= walk_step_ms:
+                    steps = int(self.anim_timer // walk_step_ms)
+                    self.anim_timer %= walk_step_ms
+                    self.anim_index = (self.anim_index + steps) % 4
         elif self.moving:
             self.moving = False
             self.anim_timer = 0.0
@@ -711,9 +802,10 @@ class Player:
     def _render_zzz_indicator(
         self, surface: pygame.Surface, sprite_rect: pygame.Rect, extra_y: int = 0
     ) -> None:
+        """Renderiza as bolhas animadas de sono acima da cabeça do personagem."""
         bubbles = self.animations.get("zzz") if self.animations else None
         stages = len(self.animations["sleep"]) if self.animations else 0
-        if not bubbles or self.sleep_ticks < SLEEP_STAGE_FRAMES * (stages - 1):
+        if not bubbles or self.sleep_ms < SLEEP_STAGE_MS * (stages - 1):
             return
         bubble = bubbles[self.zzz_index % len(bubbles)]
         rise = self.zzz_index * 2
@@ -722,48 +814,53 @@ class Player:
         surface.blit(bubble, pos)
 
     def _draw_riding(self, surface: pygame.Surface) -> None:
-        """Render the mounted state using the dedicated riding sprites on the Louie's saddle."""
+        """Renderiza o personagem montado na sela respeitando a profundidade direcional."""
         emote = self.active_emote if self.active_emote in RIDING_EMOTES else None
+        flash_alpha = (
+            85
+            if (
+                self.is_invincible
+                and not self.is_busy
+                and (pygame.time.get_ticks() // 80) % 2 == 0
+            )
+            else 255
+        )
 
         if self.winning or emote == "win":
             win_frames = self.animations["riding_win"]
             idx = self.victory_index if self.winning else self.anim_index
             rider_sprite = win_frames[idx % len(win_frames)]
             facing = "down"
-        elif emote == "explode":
-            exp_frames = self.animations["explode"]
-            rider_sprite = exp_frames[self.anim_index % len(exp_frames)]
-            facing = "down"
-        elif emote == "sleep":
+        elif emote in ("explode", "sleep", "breakdance"):
             frames = self.animations["riding"]["down"]
             rider_sprite = frames[0]
             facing = "down"
-        elif emote == "breakdance":
-            dance_dirs = ("down", "left", "up", "right")
-            facing = dance_dirs[self.anim_index % len(dance_dirs)]
-            frames = self.animations["riding"][facing]
-            rider_sprite = frames[0]
         else:
             facing = self.direction
             frames = self.animations["riding"][facing]
             rider_sprite = frames[self.louie.anim_index % len(frames)]
+
+        if flash_alpha < 255:
+            rider_sprite = rider_sprite.copy()
+            rider_sprite.set_alpha(flash_alpha)
 
         saddle_dx, saddle_dy = self.louie.get_saddle_offset(facing)
         rider_rect = rider_sprite.get_rect(
             midbottom=(self.rect.centerx + saddle_dx, self.rect.bottom + saddle_dy)
         )
 
-        if facing == "down" and emote != "explode":
+        if facing == "down":
             surface.blit(rider_sprite, rider_rect)
-            self.louie.draw(surface, self.rect, facing, self.moving)
+            self.louie.draw(surface, self.rect, facing, self.moving, alpha=flash_alpha)
         else:
-            self.louie.draw(surface, self.rect, facing, self.moving)
+            self.louie.draw(surface, self.rect, facing, self.moving, alpha=flash_alpha)
             surface.blit(rider_sprite, rider_rect)
 
         if emote == "sleep":
             self._render_zzz_indicator(surface, rider_rect)
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Desenha Louies estacionados, o jogador a pé ou o conjunto montado."""
         for parked in self.parked_louies:
             parked.draw_parked(surface)
 
@@ -771,16 +868,22 @@ class Player:
             pygame.draw.rect(surface, PLAYER_COLOR, self.rect)
             return
 
-        if self.is_invincible and not self.is_busy and not self.is_riding:
-            if (pygame.time.get_ticks() // 80) % 2 == 0:
-                return
-
         if self.is_riding:
             self._draw_riding(surface)
             return
 
+        flash_alpha = (
+            85
+            if (
+                self.is_invincible
+                and not self.is_busy
+                and (pygame.time.get_ticks() // 80) % 2 == 0
+            )
+            else 255
+        )
+
         is_sleeping = (
-            not self.moving and self.idle_time >= IDLE_SLEEP_DELAY_FRAMES
+            not self.moving and self.idle_ms >= IDLE_SLEEP_DELAY_MS
         ) or self.active_emote == "sleep"
 
         if self.dying:
@@ -791,7 +894,7 @@ class Player:
             sprite = win_frames[self.victory_index % len(win_frames)]
         elif is_sleeping:
             sleep_frames = self.animations["sleep"]
-            stage = min(self.sleep_ticks // SLEEP_STAGE_FRAMES, len(sleep_frames) - 1)
+            stage = min(self.sleep_ms // SLEEP_STAGE_MS, len(sleep_frames) - 1)
             sprite = sleep_frames[stage]
         elif self.active_emote:
             emote_frames = self.animations[self.active_emote]
@@ -810,6 +913,10 @@ class Player:
             dismount_frames = self.animations.get("dismount_hit", {})
             if self.direction in dismount_frames:
                 sprite = dismount_frames[self.direction]
+
+        if flash_alpha < 255:
+            sprite = sprite.copy()
+            sprite.set_alpha(flash_alpha)
 
         if self.louie is not None:
             self.louie.draw(surface, self.rect, self.direction, self.moving)

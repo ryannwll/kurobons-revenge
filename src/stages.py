@@ -1,13 +1,13 @@
-"""Hand-crafted campaign stage layouts (1-1 through 1-6) for Kurobon's Revenge.
+"""Mapas fixos da campanha (fases 1-1 a 1-6) para Kurobon's Revenge.
 
-ASCII Map Legend:
-    '#' = Indestructible wall or pillar
-    '.' = Open floor
-    'B' = Destructible soft block
-    'P' = Player spawn
-    'E' = Standard enemy spawn
-    'X' = Boss enemy spawn (stage clear requires defeating all bosses)
-    'S' = Hidden save-totem spot (initially covered by a soft block)
+Legenda do mapa ASCII:
+    '#' = Parede ou pilar indestrutível
+    '.' = Piso livre caminhável
+    'B' = Bloco destrutível (soft block)
+    'P' = Ponto inicial do jogador
+    'E' = Ponto inicial de inimigo comum
+    'X' = Ponto inicial de chefe (concluir a fase exige derrotar todos os chefes)
+    'S' = Ponto oculto de totem de salvamento (coberto inicialmente por bloco destrutível)
 """
 
 from dataclasses import dataclass
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class StageDefinition:
-    """Immutable blueprint for a fixed campaign stage."""
+    """Estrutura imutável que descreve o layout e metadados de uma fase fixa."""
 
     code: str
     name: str

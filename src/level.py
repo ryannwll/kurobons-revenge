@@ -1,4 +1,4 @@
-"""Arena grid management, fixed/endless map loading, and tile rendering."""
+"""Gerenciamento da grade da arena, carregamento de fases e renderização de tiles."""
 
 import os
 import random
@@ -9,20 +9,19 @@ from src.settings import (
     FLOOR_COLOR,
     HARD_WALL_COLOR,
     SOFT_BLOCK_COLOR,
+    TILE_FLOOR,
+    TILE_HARD_WALL,
     TILE_SIZE,
+    TILE_SOFT_BLOCK,
 )
 from src.stages import StageDefinition, WORLD_1_STAGES
-
-TILE_FLOOR = 0
-TILE_HARD_WALL = 1
-TILE_SOFT_BLOCK = 2
 
 SRC_TILE_SIZE = 16
 BREAK_ANIM_DURATION = 260
 
 
 class Level:
-    """Represents the active arena grid, spawn coordinates, exit portal, and tileset."""
+    """Representa a arena ativa, pontos de surgimento, saída secreta e tileset."""
 
     def __init__(
         self,
@@ -62,6 +61,7 @@ class Level:
         self._load_tileset()
 
     def _load_fixed_stage(self, stage: StageDefinition) -> None:
+        """Constrói a matriz da arena a partir de uma StageDefinition fixa."""
         self.stage_code = stage.code
         self.stage_title = f"{stage.code} - {stage.name}"
         self.is_boss = stage.is_boss
@@ -95,10 +95,12 @@ class Level:
                     row_tiles.append(TILE_FLOOR)
             self.grid.append(row_tiles)
 
-        if soft_candidates:
+        # Não gera porta de saída na fase 1-6 (ou qualquer fase de Boss)
+        if soft_candidates and not self.is_boss and self.stage_code != "1-6":
             self.exit_pos = random.choice(soft_candidates)
 
     def _build_endless_level(self, level_num: int) -> None:
+        """Gera proceduralmente uma arena para o modo Endless conforme o nível atual."""
         self.stage_code = f"LEVEL {level_num}"
         self.stage_title = f"LEVEL {level_num}"
         self.is_boss = False
@@ -138,7 +140,7 @@ class Level:
         self.enemy_spawns = floor_candidates[:enemy_total]
 
     def _load_tileset(self) -> None:
-        """Load 16x16 tiles using verified coordinates from beta_stage2.png."""
+        """Carrega os tiles 16x16 da spritesheet do cenário e escala para TILE_SIZE."""
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         sprites_dir = os.path.join(base_dir, "assets", "sprites")
 
@@ -160,36 +162,44 @@ class Level:
             raw = sheet.subsurface(rect).copy()
             return pygame.transform.scale(raw, (TILE_SIZE, TILE_SIZE))
 
-        # Coordenadas conferidas na grade 16px (col, row):
-        self.floor_tile = slice_tile(2, 1)           # Grama verde limpa
-        self.hard_wall_tile = slice_tile(1, 0)       # Parede externa
-        self.pillar_tile = slice_tile(3, 2)          # Pilar interno
-        self.soft_block_tile = slice_tile(0, 13)     # Soft Block (tijolo cinza)
-        self.sudden_death_tile = slice_tile(0, 14)   # Sudden Death Block
-        self.break_frames = [slice_tile(c, 13) for c in range(1, 8)]  # 7 frames de quebra
+        self.floor_tile = slice_tile(2, 1)
+        self.hard_wall_tile = slice_tile(1, 0)
+        self.pillar_tile = slice_tile(3, 2)
+        self.soft_block_tile = slice_tile(0, 13)
+        self.sudden_death_tile = slice_tile(0, 14)
+        self.break_frames = [slice_tile(c, 13) for c in range(1, 8)]
         self.tileset_loaded = True
 
     def is_walkable(self, col: int, row: int) -> bool:
+        """Retorna True se a célula estiver dentro dos limites e possuir piso livre."""
         if not (0 <= row < self.rows and 0 <= col < self.cols):
             return False
         return self.grid[row][col] == TILE_FLOOR
 
+    def on_soft_block_displaced(self, col: int, row: int) -> None:
+        """Revela a saída da fase caso o bloco deslocado pelo Yellow Louie estivesse sobre ela."""
+        if self.exit_pos is not None and (col, row) == self.exit_pos:
+            self.exit_revealed = True
+
     def destroy_block(self, col: int, row: int) -> None:
+        """Destrói um bloco destrutível, inicia a animação de quebra e revela a saída se houver."""
         if not (0 <= row < self.rows and 0 <= col < self.cols):
             return
         if self.grid[row][col] == TILE_SOFT_BLOCK:
             self.grid[row][col] = TILE_FLOOR
             self.breaking_blocks[(col, row)] = pygame.time.get_ticks()
-            if (col, row) == self.exit_pos:
+            if self.exit_pos is not None and (col, row) == self.exit_pos:
                 self.exit_revealed = True
 
     def get_exit_rect(self) -> pygame.Rect | None:
+        """Retorna o retângulo de colisão da saída se ela já tiver sido revelada."""
         if not self.exit_revealed or self.exit_pos is None:
             return None
         col, row = self.exit_pos
         return pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
 
     def update(self) -> None:
+        """Remove animações de destruição de blocos que já concluíram sua duração."""
         now = pygame.time.get_ticks()
         expired = [
             pos
@@ -200,6 +210,7 @@ class Level:
             del self.breaking_blocks[pos]
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Renderiza piso, saída revelada, paredes fixas, blocos destrutíveis e estilhaços."""
         now = pygame.time.get_ticks()
 
         for r in range(self.rows):
@@ -212,7 +223,7 @@ class Level:
                 else:
                     pygame.draw.rect(surface, FLOOR_COLOR, rect)
 
-                if self.exit_revealed and (c, r) == self.exit_pos:
+                if self.exit_revealed and self.exit_pos is not None and (c, r) == self.exit_pos:
                     pygame.draw.rect(surface, EXIT_COLOR, rect.inflate(-12, -12))
 
                 if tile == TILE_HARD_WALL:
