@@ -48,7 +48,7 @@ class Enemy:
         for bomb in bombs:
             if (
                 not bomb.exploding
-                and not getattr(bomb, "airborne", False)
+                and not getattr(bomb, "in_flight", False)
                 and bomb.col == col
                 and bomb.row == row
             ):
@@ -93,7 +93,7 @@ class Enemy:
         for bomb in bombs:
             if (
                 not bomb.exploding
-                and not getattr(bomb, "airborne", False)
+                and not getattr(bomb, "in_flight", False)
                 and self.rect.colliderect(bomb.tile_rect)
             ):
                 return True

@@ -1,5 +1,6 @@
 """Sprites, emotes simplificados, alinhamento de sela e habilidades das 6 variantes de Louie."""
 
+import math
 import os
 import random
 import pygame
@@ -21,6 +22,7 @@ LOUIE_DRAW_OFFSET_X = 5 * PIXEL_SCALE  # Desloca o Louie inteiro sem cortar o ra
 STRIP_W, STRIP_H = 20, 4
 DEFAULT_DT_MS = int(1000 / FPS)
 BLOCK_SLIDE_SPEED_PX_PER_SEC = 450.0
+KICK_LUNGE_PX = 4
 
 # Posição do Kurobon na sela alinhada em todas as 4 direções
 SADDLE_OFFSETS: dict[str, tuple[int, int]] = {
@@ -84,7 +86,6 @@ class LouieMount:
         # Animação de chute/arremesso (Blue Louie e Yellow Louie)
         self.kick_anim_start: int = 0
         self.kick_anim_duration: int = 320
-        self.thrown_bombs: list[dict] = []
         self.sliding_blocks: list[dict] = []
 
         # Metal Louie: escudo prolongado
@@ -123,11 +124,6 @@ class LouieMount:
             "sleep": [],
             "explode": [],
             "breakdance": [],
-            "throw_kick": [],
-            "throw_kick_down": [],
-            "throw_kick_up": [],
-            "throw_kick_left": [],
-            "throw_kick_right": [],
             "idle_parked": [],
             "vanish": [],
         }
@@ -168,16 +164,10 @@ class LouieMount:
         idle_left = [slice_cell(c, 2) for c in range(3, 6)]
         idle_right = [pygame.transform.flip(f, True, False) for f in idle_left]
 
-        # Emotes limpos direto da louies.png
         win_frames = [slice_cell(2, 5), slice_cell(3, 5)]
         sleep_frames = [idle_down[0], idle_down[2]]
         blink_frames = [idle_down[1], down_frames[0]]
         simple_pose_frames = [down_frames[0], down_frames[1]]
-
-        throw_kick_down = [down_frames[1], down_frames[0], down_frames[2], down_frames[1]]
-        throw_kick_up = [up_frames[1], up_frames[0], up_frames[2], up_frames[1]]
-        throw_kick_left = [left_frames[1], left_frames[0], left_frames[2], left_frames[1]]
-        throw_kick_right = [right_frames[1], right_frames[0], right_frames[2], right_frames[1]]
 
         idle_parked = [idle_down[0], idle_down[0], idle_down[1], idle_down[2]]
         vanish_frames = [slice_cell(c, 3, trim_top=2) for c in (2, 3, 4, 4)]
@@ -195,11 +185,6 @@ class LouieMount:
             "sleep": sleep_frames,
             "explode": blink_frames,
             "breakdance": simple_pose_frames,
-            "throw_kick": throw_kick_down,
-            "throw_kick_down": throw_kick_down,
-            "throw_kick_up": throw_kick_up,
-            "throw_kick_left": throw_kick_left,
-            "throw_kick_right": throw_kick_right,
             "idle_parked": idle_parked,
             "vanish": vanish_frames,
         }
@@ -273,6 +258,17 @@ class LouieMount:
         progress = elapsed / self.jump_duration
         return int(48 * (1.0 - (2.0 * progress - 1.0) ** 2))
 
+    def get_kick_lunge(self, direction: str) -> tuple[int, int]:
+        """Avanço sutil do corpo durante o chute/arremesso em pixels da tela."""
+        if not self.is_kicking_anim:
+            return (0, 0)
+        progress = (pygame.time.get_ticks() - self.kick_anim_start) / self.kick_anim_duration
+        amount = round(KICK_LUNGE_PX * PIXEL_SCALE * math.sin(math.pi * min(1.0, progress)))
+        vx, vy = {"down": (0, 1), "up": (0, -1), "left": (-1, 0), "right": (1, 0)}.get(
+            direction, (0, 1)
+        )
+        return (vx * amount, vy * amount)
+
     def get_saddle_offset(self, direction: str) -> tuple[int, int]:
         """Retorna o deslocamento (dx, dy) em pixels de tela para posicionar o cavaleiro."""
         jump_y = -self.get_jump_arc_offset()
@@ -286,26 +282,8 @@ class LouieMount:
 
         dx, dy = SADDLE_OFFSETS.get(direction, SADDLE_OFFSETS["down"])
         bob = -HOP_BOB if (self.anim_index % 2 == 1) else 0
-        return (dx * PIXEL_SCALE, (dy + bob) * PIXEL_SCALE + jump_y)
-
-    @staticmethod
-    def _set_bomb_pos(
-        bomb,
-        px: float,
-        py: float,
-        col: int,
-        row: int,
-        solid: bool,
-        airborne: bool = False,
-    ) -> None:
-        """Atualiza separadamente a posição visual (rect) e o estado lógico da bomba."""
-        bomb.col = col
-        bomb.row = row
-        bomb.solid = solid
-        bomb.airborne = airborne
-        if hasattr(bomb, "rect"):
-            bomb.rect.x = round(px)
-            bomb.rect.y = round(py)
+        lunge_x, lunge_y = self.get_kick_lunge(direction)
+        return (dx * PIXEL_SCALE + lunge_x, (dy + bob) * PIXEL_SCALE + jump_y + lunge_y)
 
     def update_actions(
         self,
@@ -315,7 +293,7 @@ class LouieMount:
         level=None,
         dt_ms: int = DEFAULT_DT_MS,
     ) -> None:
-        """Atualiza salto do Pink Louie, deslize de blocos do Yellow e voo de bombas do Blue."""
+        """Atualiza salto do Pink Louie e deslize de blocos do Yellow Louie."""
         if level is not None and level_grid is None:
             level_grid = level.grid
 
@@ -373,7 +351,7 @@ class LouieMount:
                     dest_tile = level_grid[dest_row][dest_col]
                     bomb_at_dest = any(
                         not b.exploding
-                        and not getattr(b, "airborne", False)
+                        and not getattr(b, "in_flight", False)
                         and (b.col, b.row) == (dest_col, dest_row)
                         for b in (bombs or [])
                     )
@@ -434,62 +412,6 @@ class LouieMount:
                     remaining_blocks.append(blk)
             self.sliding_blocks = remaining_blocks
 
-        if self.thrown_bombs and level_grid is not None:
-            rows = len(level_grid)
-            cols = len(level_grid[0])
-            still_flying = []
-            for tb in self.thrown_bombs:
-                bomb = tb["bomb"]
-                if bomb.exploding or getattr(bomb, "finished", False):
-                    bomb.airborne = False
-                    continue
-
-                progress = min(1.0, (now - tb["start_ms"]) / tb["duration_ms"])
-                arc_h = int(72 * (1.0 - (2.0 * progress - 1.0) ** 2))
-                cur_x = tb["from_x"] + (tb["to_x"] - tb["from_x"]) * progress
-                cur_y = tb["from_y"] + (tb["to_y"] - tb["from_y"]) * progress
-
-                tb["shadow_pos"] = (round(cur_x), round(cur_y))
-                self._set_bomb_pos(
-                    bomb,
-                    cur_x,
-                    cur_y - arc_h,
-                    tb["src_col"],
-                    tb["src_row"],
-                    solid=False,
-                    airborne=True,
-                )
-
-                if progress >= 1.0:
-                    dc, dr = tb["dest_col"], tb["dest_row"]
-                    guard = 0
-                    max_steps = rows * cols
-                    while guard < max_steps and (
-                        level_grid[dr][dc] != TILE_FLOOR
-                        or any(
-                            not b.exploding
-                            and not getattr(b, "airborne", False)
-                            and b is not bomb
-                            and (b.col, b.row) == (dc, dr)
-                            for b in (bombs or [])
-                        )
-                    ):
-                        dc = (dc + tb["vx"]) % cols
-                        dr = (dr + tb["vy"]) % rows
-                        guard += 1
-                    self._set_bomb_pos(
-                        bomb,
-                        float(dc * TILE_SIZE),
-                        float(dr * TILE_SIZE),
-                        dc,
-                        dr,
-                        solid=True,
-                        airborne=False,
-                    )
-                else:
-                    still_flying.append(tb)
-            self.thrown_bombs = still_flying
-
     def trigger_ability(
         self,
         direction: str,
@@ -546,7 +468,7 @@ class LouieMount:
                                 break
                             if any(
                                 not b.exploding
-                                and not getattr(b, "airborne", False)
+                                and not getattr(b, "in_flight", False)
                                 and (b.col, b.row) == (nxt_col, nxt_row)
                                 for b in (bombs or [])
                             ):
@@ -585,7 +507,7 @@ class LouieMount:
                     for bomb in bombs:
                         if (
                             not bomb.exploding
-                            and not getattr(bomb, "airborne", False)
+                            and not getattr(bomb, "in_flight", False)
                             and (bomb.col, bomb.row) == (check_col, check_row)
                         ):
                             target_bomb = bomb
@@ -598,29 +520,10 @@ class LouieMount:
                     cols = len(level_grid[0])
                     dest_col = (target_bomb.col + vx * 3) % cols
                     dest_row = (target_bomb.row + vy * 3) % rows
-                    target_bomb.airborne = True
-                    target_bomb.solid = False
-                    target_bomb.kick_dir = (0, 0)
+                    if not target_bomb.start_throw(dest_col, dest_row, vx, vy, duration_ms=360):
+                        return None
                     self.kick_anim_start = now
                     self.kick_anim_duration = 360
-                    self.thrown_bombs.append(
-                        {
-                            "bomb": target_bomb,
-                            "from_x": float(target_bomb.col * TILE_SIZE),
-                            "from_y": float(target_bomb.row * TILE_SIZE),
-                            "to_x": float(dest_col * TILE_SIZE),
-                            "to_y": float(dest_row * TILE_SIZE),
-                            "src_col": target_bomb.col,
-                            "src_row": target_bomb.row,
-                            "dest_col": dest_col,
-                            "dest_row": dest_row,
-                            "vx": vx,
-                            "vy": vy,
-                            "start_ms": now,
-                            "duration_ms": 360,
-                            "shadow_pos": (target_bomb.col * TILE_SIZE, target_bomb.row * TILE_SIZE),
-                        }
-                    )
                     self.cooldown_until = now + 450
                     return "throw_bomb"
             return None
@@ -637,6 +540,16 @@ class LouieMount:
             return None
 
         return None
+
+    def reset_actions(self) -> None:
+        """Cancela habilidades em andamento ao trocar ou reiniciar fase."""
+        self.dashing = False
+        self.jumping = False
+        self.jump_out_of_bounds = False
+        self.jump_windup_until = 0
+        self.kick_anim_start = 0
+        self.sliding_blocks.clear()
+        self.afterimages.clear()
 
     def trigger_dismount(self) -> None:
         """Inicia a animação de desaparecimento quando o Louie absorve um golpe."""
@@ -671,7 +584,7 @@ class LouieMount:
         surface.blit(frame, draw_rect)
 
     def draw_effects(self, surface: pygame.Surface) -> None:
-        """Desenha blocos em deslizamento e sombras no solo das bombas arremessadas."""
+        """Desenha blocos em deslizamento."""
         for blk in self.sliding_blocks:
             bx, by = round(blk["x"]), round(blk["y"])
             rect = pygame.Rect(bx, by, TILE_SIZE, TILE_SIZE)
@@ -691,12 +604,6 @@ class LouieMount:
                 (bx + TILE_SIZE // 2, by + TILE_SIZE // 2),
                 2,
             )
-
-        for tb in self.thrown_bombs:
-            sx, sy = tb["shadow_pos"]
-            shadow = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
-            pygame.draw.ellipse(shadow, (0, 0, 0, 110), (8, TILE_SIZE - 14, TILE_SIZE - 16, 10))
-            surface.blit(shadow, (sx, sy))
 
     def draw(
         self,
@@ -733,14 +640,9 @@ class LouieMount:
             return
 
         if self.is_kicking_anim:
-            frames = (
-                self.sprites.get(f"throw_kick_{direction}")
-                or self.sprites.get("throw_kick")
-                or self.sprites.get(direction)
-                or self.sprites.get("down", [])
-            )
+            frames = self.sprites.get(direction) or self.sprites.get("down", [])
             progress = (now - self.kick_anim_start) / self.kick_anim_duration
-            idx = min(int(progress * len(frames)), len(frames) - 1)
+            idx = min(1 if 0.15 <= progress < 0.7 else 0, len(frames) - 1)
         elif self.active_emote in ("win", "sleep", "explode", "breakdance"):
             frames = self.sprites.get(self.active_emote) or self.sprites.get("down", [])
             idx = self.anim_index % len(frames)
@@ -768,6 +670,8 @@ class LouieMount:
                 player_rect.bottom + LOUIE_GROUND_OFFSET + jump_y,
             )
         )
+        lunge_x, lunge_y = self.get_kick_lunge(direction)
+        draw_rect.move_ip(lunge_x, lunge_y)
 
         if self.dashing and (now % 35 < 18):
             self.afterimages.append((frame, draw_rect.copy(), now + 160))

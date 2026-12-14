@@ -181,6 +181,14 @@ class Level:
         if self.exit_pos is not None and (col, row) == self.exit_pos:
             self.exit_revealed = True
 
+    def _sync_exit_reveal(self) -> None:
+        """Garante que a saída seja revelada se o bloco que a cobria deixar a célula."""
+        if self.exit_revealed or self.exit_pos is None:
+            return
+        col, row = self.exit_pos
+        if self.grid[row][col] != TILE_SOFT_BLOCK:
+            self.exit_revealed = True
+
     def destroy_block(self, col: int, row: int) -> None:
         """Destrói um bloco destrutível, inicia a animação de quebra e revela a saída se houver."""
         if not (0 <= row < self.rows and 0 <= col < self.cols):
@@ -199,7 +207,8 @@ class Level:
         return pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
 
     def update(self) -> None:
-        """Remove animações de destruição de blocos que já concluíram sua duração."""
+        """Sincroniza revelação da saída e remove animações de quebra concluídas."""
+        self._sync_exit_reveal()
         now = pygame.time.get_ticks()
         expired = [
             pos

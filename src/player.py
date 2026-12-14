@@ -29,6 +29,16 @@ DEFAULT_DT_MS = int(1000 / FPS)
 
 PLAYER_MARGIN = 4
 CORNER_SLIDE_TOLERANCE = 16
+GLOVE_THROW_TILES = 3
+GLOVE_LUNGE_DURATION_MS = 140
+GLOVE_LUNGE_PX = 5
+
+DIR_VECTORS: dict[str, tuple[int, int]] = {
+    "up": (0, -1),
+    "down": (0, 1),
+    "left": (-1, 0),
+    "right": (1, 0),
+}
 
 # Temporização das animações em milissegundos (independente do FPS)
 IDLE_SLEEP_DELAY_MS = 5000
@@ -69,7 +79,17 @@ class Player:
         self.bomb_pass: bool = False
         self.wall_pass: bool = False
         self.has_remote: bool = False
+        self.has_piercing: bool = False
+        self.has_power_bomb: bool = False  # P-Bomb: 1ª bomba ativa sai no alcance máximo
+        self.has_jelly_bomb: bool = False  # Jelly Bomb: bombas quicam aleatoriamente
+        self.has_line_bomb: bool = False
         self.can_kick: bool = False
+        self.has_power_glove: bool = False   # Luva Azul: agarra e arremessa bomba (Z)
+        self.has_boxing_glove: bool = False  # Luva Vermelha: soca bomba à frente (V)
+        self.carrying_bomb = None
+        self.glove_lunge_until: int = 0
+        self.glove_lunge_dir: tuple[int, int] = (0, 0)
+
         self.louie: LouieMount | None = None
         self.parked_louies: list[LouieMount] = []
         self.has_heart: bool = False
@@ -301,6 +321,8 @@ class Player:
 
     def _can_emote(self) -> bool:
         """Verifica se o jogador está livre para executar emotes direcionais."""
+        if self.carrying_bomb is not None:
+            return False
         if self.louie is None:
             return True
         return not (self.louie.dismounting or self.louie.is_busy_action)
@@ -329,6 +351,137 @@ class Player:
         """Indica se o jogador está morto, morrendo ou comemorando vitória."""
         return not self.alive or self.dying or self.winning
 
+    def should_spawn_power_bomb(self, active_bombs: list | None = None) -> bool:
+        """Verifica se a próxima bomba plantada deve ser a P-Bomb única (alcance máximo)."""
+        if not self.has_power_bomb:
+            return False
+        if active_bombs:
+            for b in active_bombs:
+                if getattr(b, "power_bomb", False) and not getattr(b, "finished", False):
+                    return False
+        return True
+
+    def create_bomb(self, col: int, row: int, active_bombs: list | None = None):
+        """Instancia uma nova Bomb com todos os modificadores ativos do jogador."""
+        from src.bomb import Bomb
+
+        is_p_bomb = self.should_spawn_power_bomb(active_bombs)
+        return Bomb(
+            col,
+            row,
+            fire_range=self.effective_fire_range,
+            remote=self.has_remote,
+            piercing=self.has_piercing,
+            rules=self.rules,
+            jelly=self.has_jelly_bomb,
+            power_bomb=is_p_bomb,
+        )
+
+    def _trigger_glove_lunge(self, dx: int, dy: int) -> None:
+        """Ativa um pequeno avanço direcional para representar o soco ou arremesso."""
+        self.glove_lunge_dir = (dx, dy)
+        self.glove_lunge_until = pygame.time.get_ticks() + GLOVE_LUNGE_DURATION_MS
+
+    def _drop_carried_bomb(self) -> None:
+        """Solta no tile atual qualquer bomba que esteja sendo carregada."""
+        bomb = self.carrying_bomb
+        if bomb is None:
+            return
+        self.carrying_bomb = None
+        col = self.rect.centerx // TILE_SIZE
+        row = self.rect.centery // TILE_SIZE
+        bomb.col = col
+        bomb.row = row
+        bomb.rect.topleft = (col * TILE_SIZE, row * TILE_SIZE)
+        bomb.solid = False
+
+    def _sync_carried_bomb(self, bombs: list | None, dt_ms: int) -> None:
+        """Mantém a bomba agarrada acima da cabeça do jogador com o pavio pausado."""
+        bomb = self.carrying_bomb
+        if bomb is None:
+            return
+        if bomb.exploding or bomb.finished or (bombs is not None and bomb not in bombs):
+            self.carrying_bomb = None
+            return
+
+        # Pausa o cronômetro de explosão enquanto o jogador segura a bomba
+        bomb.placed_at += max(0, dt_ms)
+        bomb.solid = False
+        bomb.kick_dir = (0, 0)
+        bomb.col = self.rect.centerx // TILE_SIZE
+        bomb.row = self.rect.centery // TILE_SIZE
+        bomb.rect.midbottom = (self.rect.centerx, self.rect.top + 8)
+
+    def try_power_glove_action(self, bombs: list, level=None) -> bool:
+        """Executa a ação da Luva Azul (Z): arremessa bomba segurada ou agarra bomba sob o jogador."""
+        if self.is_busy:
+            return False
+
+        dx, dy = DIR_VECTORS.get(self.direction, (0, 1))
+        p_col = self.rect.centerx // TILE_SIZE
+        p_row = self.rect.centery // TILE_SIZE
+
+        # 1. Se já está segurando uma bomba, arremessa 3 tiles para frente
+        if self.carrying_bomb is not None:
+            bomb = self.carrying_bomb
+            self.carrying_bomb = None
+            bomb.col = p_col
+            bomb.row = p_row
+            bomb.rect.topleft = (p_col * TILE_SIZE, p_row * TILE_SIZE)
+            dest_col = p_col + dx * GLOVE_THROW_TILES
+            dest_row = p_row + dy * GLOVE_THROW_TILES
+            if level is not None:
+                dest_col %= level.cols
+                dest_row %= level.rows
+            bomb.start_throw(dest_col, dest_row, dx, dy)
+            self._trigger_glove_lunge(dx, dy)
+            return True
+
+        # 2. Luva Azul (Power Glove): agarra uma bomba parada sob o próprio jogador
+        if self.has_power_glove and not self.is_riding:
+            for bomb in bombs:
+                if (
+                    not bomb.exploding
+                    and not getattr(bomb, "in_flight", False)
+                    and (bomb.col, bomb.row) == (p_col, p_row)
+                ):
+                    self.carrying_bomb = bomb
+                    bomb.solid = False
+                    bomb.kick_dir = (0, 0)
+                    bomb.rect.midbottom = (self.rect.centerx, self.rect.top + 8)
+                    self.idle_ms = 0
+                    return True
+
+        return False
+
+    def try_boxing_glove_action(self, bombs: list, level=None) -> bool:
+        """Executa a ação da Luva Vermelha (V): soca uma bomba parada 1 tile à frente."""
+        if self.is_busy or not self.has_boxing_glove or self.carrying_bomb is not None:
+            return False
+
+        dx, dy = DIR_VECTORS.get(self.direction, (0, 1))
+        p_col = self.rect.centerx // TILE_SIZE
+        p_row = self.rect.centery // TILE_SIZE
+        front_col = p_col + dx
+        front_row = p_row + dy
+
+        for bomb in bombs:
+            if (
+                not bomb.exploding
+                and not getattr(bomb, "in_flight", False)
+                and (bomb.col, bomb.row) == (front_col, front_row)
+            ):
+                dest_col = front_col + dx * GLOVE_THROW_TILES
+                dest_row = front_row + dy * GLOVE_THROW_TILES
+                if level is not None:
+                    dest_col %= level.cols
+                    dest_row %= level.rows
+                bomb.start_throw(dest_col, dest_row, dx, dy)
+                self._trigger_glove_lunge(dx, dy)
+                return True
+
+        return False
+
     def apply_skull_curse(self) -> None:
         """Aplica aleatoriamente uma das três penalidades temporárias do item Skull."""
         self.skull_curse = random.choice(["slow", "auto_bomb", "min_fire"])
@@ -348,10 +501,17 @@ class Player:
 
     def _clear_collected_upgrades(self) -> None:
         """Remove montaria e todos os power-ups acumulados (punição ou Game Over)."""
+        self._drop_carried_bomb()
         self.bomb_pass = False
         self.wall_pass = False
         self.has_remote = False
+        self.has_piercing = False
+        self.has_power_bomb = False
+        self.has_jelly_bomb = False
+        self.has_line_bomb = False
         self.can_kick = False
+        self.has_power_glove = False
+        self.has_boxing_glove = False
         self.has_heart = False
         self.max_bombs = INITIAL_BOMBS
         self.fire_range = INITIAL_FIRE
@@ -372,6 +532,7 @@ class Player:
         """Processa dano recebido priorizando Louie, depois Heart e por fim perda de vida."""
         if self.is_busy or self.is_invincible:
             return
+        self._drop_carried_bomb()
         if self.louie is not None and not self.louie.dismounting:
             self.louie.trigger_dismount()
             self.dismount_hop_until = pygame.time.get_ticks() + 340
@@ -388,6 +549,7 @@ class Player:
     def start_death(self) -> None:
         """Inicia a sequência de derrota do jogador."""
         if not self.dying and self.alive and not self.winning:
+            self._drop_carried_bomb()
             self.dying = True
             self.moving = False
             self.active_emote = None
@@ -398,6 +560,7 @@ class Player:
     def start_victory(self) -> None:
         """Inicia a animação de comemoração ao concluir a fase."""
         if not self.winning and not self.victory_finished and not self.dying and self.alive:
+            self._drop_carried_bomb()
             self.winning = True
             self.victory_finished = False
             self.moving = False
@@ -426,6 +589,8 @@ class Player:
         if self.winning:
             self._update_victory_animation(step_ms)
             return
+
+        self._sync_carried_bomb(getattr(self, "_last_bombs", None), step_ms)
 
         if self.louie is not None:
             self.louie.update_animation(
@@ -468,7 +633,7 @@ class Player:
                         self.anim_index = (self.anim_index + steps) % 48
             return
 
-        if not self.moving and not self.is_riding:
+        if not self.moving and not self.is_riding and self.carrying_bomb is None:
             self.idle_ms += step_ms
             if self.idle_ms >= IDLE_SLEEP_DELAY_MS:
                 self._advance_zzz_timer(step_ms)
@@ -478,7 +643,7 @@ class Player:
             self.zzz_index = 0
             self.sleep_ms = 0
 
-        if self.louie is None and not self.is_busy:
+        if self.louie is None and not self.is_busy and self.carrying_bomb is None:
             now = pygame.time.get_ticks()
             for parked in self.parked_louies[:]:
                 if now >= parked.remount_cooldown_until and self.rect.colliderect(parked.rect):
@@ -581,9 +746,10 @@ class Player:
         dir_y = 1 if dy > 0 else (-1 if dy < 0 else 0)
         for bomb in bombs:
             if (
-                bomb.solid
+                bomb is not self.carrying_bomb
+                and bomb.solid
                 and not bomb.exploding
-                and not getattr(bomb, "airborne", False)
+                and not getattr(bomb, "in_flight", False)
                 and self.rect.colliderect(bomb.tile_rect)
             ):
                 bomb.kick(dir_x, dir_y)
@@ -614,7 +780,7 @@ class Player:
     def update_bomb_solidity(self, bombs: list) -> None:
         """Torna sólidas as bombas plantadas assim que o jogador sai de cima delas."""
         for bomb in bombs:
-            if getattr(bomb, "airborne", False):
+            if bomb is self.carrying_bomb or getattr(bomb, "in_flight", False):
                 bomb.solid = False
                 continue
             if not bomb.solid and not bomb.exploding:
@@ -634,9 +800,10 @@ class Player:
         if not self.bomb_pass:
             for bomb in bombs:
                 if (
-                    bomb.solid
+                    bomb is not self.carrying_bomb
+                    and bomb.solid
                     and not bomb.exploding
-                    and not getattr(bomb, "airborne", False)
+                    and not getattr(bomb, "in_flight", False)
                 ):
                     if self.rect.colliderect(bomb.tile_rect):
                         return True
@@ -656,6 +823,7 @@ class Player:
 
     def reset(self, full_game_over: bool = False) -> None:
         """Restaura posição e estados transitórios (ou todos os atributos em Game Over)."""
+        self._drop_carried_bomb()
         self.x = float(self.start_x)
         self.y = float(self.start_y)
         self.rect.x = self.start_x
@@ -668,7 +836,10 @@ class Player:
         self.skull_curse = None
         self.invincible_until = 0
         self.dismount_hop_until = 0
+        self.glove_lunge_until = 0
         self.parked_louies.clear()
+        if self.louie is not None:
+            self.louie.reset_actions()
 
         if full_game_over:
             self.lives = INITIAL_LIVES
@@ -691,6 +862,7 @@ class Player:
 
     def mount_louie(self, variant: str = "green") -> None:
         """Monta o jogador em uma nova instância da variante de Louie especificada."""
+        self._drop_carried_bomb()
         self.louie = LouieMount(variant=variant)
         self.active_emote = None
 
@@ -698,11 +870,9 @@ class Player:
         """Desmonta manualmente o Louie atual, deixando-o estacionado na arena."""
         if self.louie is None or self.louie.dismounting:
             return
+        self._drop_carried_bomb()
         parked = self.louie
-        parked.dashing = False
-        parked.jumping = False
-        parked.jump_out_of_bounds = False
-        parked.jump_windup_until = 0
+        parked.reset_actions()
         parked.rect = self.rect.copy()
         parked.direction = self.direction
         parked.remount_cooldown_until = pygame.time.get_ticks() + 1200
@@ -813,6 +983,15 @@ class Player:
         pos = bubble.get_rect(midbottom=(sprite_rect.centerx + 16, sprite_rect.top + bubble_y - rise))
         surface.blit(bubble, pos)
 
+    def _get_glove_lunge_offset(self) -> tuple[int, int]:
+        """Calcula o pequeno deslocamento de avanço durante o soco ou arremesso."""
+        now = pygame.time.get_ticks()
+        if now >= self.glove_lunge_until:
+            return 0, 0
+        progress = 1.0 - ((self.glove_lunge_until - now) / GLOVE_LUNGE_DURATION_MS)
+        impulse = int(GLOVE_LUNGE_PX * (1.0 - abs(2.0 * progress - 1.0)))
+        return self.glove_lunge_dir[0] * impulse, self.glove_lunge_dir[1] * impulse
+
     def _draw_riding(self, surface: pygame.Surface) -> None:
         """Renderiza o personagem montado na sela respeitando a profundidade direcional."""
         emote = self.active_emote if self.active_emote in RIDING_EMOTES else None
@@ -845,8 +1024,12 @@ class Player:
             rider_sprite.set_alpha(flash_alpha)
 
         saddle_dx, saddle_dy = self.louie.get_saddle_offset(facing)
+        lunge_x, lunge_y = self._get_glove_lunge_offset()
         rider_rect = rider_sprite.get_rect(
-            midbottom=(self.rect.centerx + saddle_dx, self.rect.bottom + saddle_dy)
+            midbottom=(
+                self.rect.centerx + saddle_dx + lunge_x,
+                self.rect.bottom + saddle_dy + lunge_y,
+            )
         )
 
         if facing == "down":
@@ -903,7 +1086,10 @@ class Player:
             anim_set = self.animations[self.direction]
             sprite = anim_set["walk"][self.anim_index] if self.moving else anim_set["idle"]
 
-        sprite_rect = sprite.get_rect(midbottom=(self.rect.centerx, self.rect.bottom))
+        lunge_x, lunge_y = self._get_glove_lunge_offset()
+        sprite_rect = sprite.get_rect(
+            midbottom=(self.rect.centerx + lunge_x, self.rect.bottom + lunge_y)
+        )
 
         now_ticks = pygame.time.get_ticks()
         if now_ticks < self.dismount_hop_until:
@@ -922,6 +1108,10 @@ class Player:
             self.louie.draw(surface, self.rect, self.direction, self.moving)
 
         surface.blit(sprite, sprite_rect)
+
+        # Desenha a bomba carregada acima da cabeça do personagem (Luva Azul)
+        if self.carrying_bomb is not None and not self.carrying_bomb.exploding:
+            self.carrying_bomb.draw(surface)
 
         if is_sleeping and not self.dying and not self.winning:
             self._render_zzz_indicator(surface, sprite_rect)

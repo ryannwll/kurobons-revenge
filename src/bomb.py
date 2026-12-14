@@ -1,22 +1,25 @@
-"""Ciclo de vida das bombas, física de chute, voo, reação em cadeia e explosão em cruz."""
+"""Gerenciamento de bombas, física de chute/arremesso/quique, detonação e fogo."""
 
+from collections import deque
 import os
+import random
 import pygame
 
 from src.difficulty import GameRules
-from src.settings import (
-    BOMB_FUSE_TIME,
-    EXPLOSION_DURATION,
-    TILE_HARD_WALL,
-    TILE_SIZE,
-    TILE_SOFT_BLOCK,
-)
+from src.settings import FPS, TILE_SIZE
 
-BOMB_FUSE_MS = BOMB_FUSE_TIME
-EXPLOSION_DURATION_MS = EXPLOSION_DURATION
+BOMB_FUSE_MS = 2600
+EXPLOSION_DURATION_MS = 480
 KICK_SPEED_PX = 6
+THROW_DURATION_MS = 340
+THROW_ARC_PX = 72
+BOUNCE_DURATION_MS = 135
+BOUNCE_ARC_PX = 34
+MAX_BOUNCE_HOPS = 24
+MAX_P_BOMB_RANGE = 9
+DEFAULT_DT_MS = int(1000 / FPS)
 
-DIRS = {
+DIRS: dict[str, tuple[int, int]] = {
     "up": (0, -1),
     "down": (0, 1),
     "left": (-1, 0),
@@ -24,97 +27,66 @@ DIRS = {
 }
 
 
-def _build_bomb_frames() -> list[pygame.Surface]:
-    """Gera 3 quadros animados de bomba comum (fallback procedural)."""
+def _build_fallback_bomb_frames(
+    body_color: tuple[int, int, int],
+    highlight_color: tuple[int, int, int],
+) -> list[pygame.Surface]:
+    """Gera quadros simples caso a spritesheet item2.png não seja encontrada."""
     frames: list[pygame.Surface] = []
     radii = [int(TILE_SIZE * 0.36), int(TILE_SIZE * 0.40), int(TILE_SIZE * 0.34)]
-    spark_colors = [(255, 220, 60), (255, 90, 30), (255, 255, 255)]
     cx, cy = TILE_SIZE // 2, TILE_SIZE // 2 + 2
 
-    for i, radius in enumerate(radii):
+    for radius in radii:
         surf = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
-        shadow_rect = pygame.Rect(0, 0, radius * 2, radius // 2 + 4)
-        shadow_rect.center = (cx, TILE_SIZE - 5)
-        pygame.draw.ellipse(surf, (15, 45, 20, 150), shadow_rect)
         pygame.draw.circle(surf, (10, 10, 18), (cx, cy), radius + 2)
-        pygame.draw.circle(surf, (22, 34, 78), (cx, cy), radius)
-        pygame.draw.circle(surf, (44, 68, 138), (cx - 2, cy - 2), radius - 3)
-        pygame.draw.circle(
-            surf,
-            (235, 245, 255),
-            (cx - radius // 3, cy - radius // 3),
-            max(3, radius // 4),
-        )
-        cap_rect = pygame.Rect(cx - 4, cy - radius - 3, 8, 5)
-        pygame.draw.rect(surf, (180, 185, 200), cap_rect)
-        pygame.draw.line(surf, (230, 190, 120), (cx, cy - radius - 3), (cx + 5, cy - radius - 8), 2)
-        pygame.draw.circle(surf, spark_colors[i], (cx + 6, cy - radius - 9), 4 if i == 1 else 3)
+        pygame.draw.circle(surf, body_color, (cx, cy), radius)
+        pygame.draw.circle(surf, highlight_color, (cx - 2, cy - 2), radius - 3)
         frames.append(surf)
     return frames
 
 
-def _build_remote_bomb_frames() -> list[pygame.Surface]:
-    """Gera 3 quadros animados para bombas de detonação remota (fallback procedural)."""
-    frames: list[pygame.Surface] = []
-    radii = [int(TILE_SIZE * 0.36), int(TILE_SIZE * 0.40), int(TILE_SIZE * 0.34)]
-    cx, cy = TILE_SIZE // 2, TILE_SIZE // 2 + 2
-
-    for i, radius in enumerate(radii):
-        surf = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
-        pygame.draw.circle(surf, (15, 10, 18), (cx, cy), radius + 2)
-        pygame.draw.circle(surf, (175, 35, 95), (cx, cy), radius)
-        pygame.draw.circle(surf, (230, 75, 140), (cx - 2, cy - 2), radius - 3)
-        pygame.draw.circle(
-            surf,
-            (255, 235, 245),
-            (cx - radius // 3, cy - radius // 3),
-            max(3, radius // 4),
-        )
-        led_color = (80, 255, 220) if i % 2 == 0 else (255, 255, 255)
-        pygame.draw.rect(surf, (200, 200, 215), (cx - 3, cy - radius - 4, 6, 5))
-        pygame.draw.circle(surf, led_color, (cx, cy - radius - 7), 4)
-        frames.append(surf)
-    return frames
+def _is_bg_color(
+    rgb: tuple[int, int, int],
+    bg_rgb: tuple[int, int, int],
+    tolerance: int = 10,
+) -> bool:
+    """Verifica se o pixel pertence à cor de fundo da spritesheet."""
+    return (
+        abs(rgb[0] - bg_rgb[0]) <= tolerance
+        and abs(rgb[1] - bg_rgb[1]) <= tolerance
+        and abs(rgb[2] - bg_rgb[2]) <= tolerance
+    )
 
 
-def _load_item2_bomb_and_explosion_sprites() -> tuple[
-    list[pygame.Surface],
-    list[pygame.Surface],
-    list[dict[str, pygame.Surface]],
-]:
-    """Recorta bombas normais, bombas remotas e os 4 estágios da explosão de item2.png."""
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    path = os.path.join(base_dir, "assets", "sprites", "item2.png")
-    if not os.path.exists(path):
-        return [], [], []
+def _find_sprite_blobs(
+    sheet: pygame.Surface,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    bg_rgb: tuple[int, int, int],
+    min_w: int = 10,
+    min_h: int = 10,
+    tolerance: int = 10,
+) -> list[pygame.Rect]:
+    """Encontra os retângulos exatos de cada sprite isolado dentro de uma região."""
+    visited: set[tuple[int, int]] = set()
+    blobs: list[pygame.Rect] = []
 
-    sheet = pygame.image.load(path).convert_alpha()
-    w, h = sheet.get_size()
-    bg_main = sheet.get_at((int(w * 0.5), 4))
-    bg_top = sheet.get_at((4, 4))
-
-    def is_bg_color(c: pygame.Color, ref: pygame.Color) -> bool:
-        return (
-            c.a == 0
-            or (abs(c.r - ref.r) <= 10 and abs(c.g - ref.g) <= 10 and abs(c.b - ref.b) <= 10)
-            or (c.r > 240 and c.g > 240 and c.b > 240)
-        )
-
-    # 1. Bombas no canto superior esquerdo (15 bombas em 5 grupos de 3)
-    top_h = max(18, int(h * 0.115))
-    top_w = int(w * 0.43)
-    visited = set()
-    bomb_rects: list[pygame.Rect] = []
-    for y in range(0, top_h):
-        for x in range(0, top_w):
-            if (x, y) in visited or is_bg_color(sheet.get_at((x, y)), bg_top):
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            if (x, y) in visited:
                 continue
-            stack = [(x, y)]
+            if _is_bg_color(sheet.get_at((x, y))[:3], bg_rgb, tolerance):
+                continue
+
+            queue = deque([(x, y)])
             visited.add((x, y))
             min_x = max_x = x
             min_y = max_y = y
-            while stack:
-                cx, cy = stack.pop()
+
+            while queue:
+                cx, cy = queue.popleft()
                 if cx < min_x:
                     min_x = cx
                 if cx > max_x:
@@ -123,141 +95,234 @@ def _load_item2_bomb_and_explosion_sprites() -> tuple[
                     min_y = cy
                 if cy > max_y:
                     max_y = cy
+
                 for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
-                    if (
-                        0 <= nx < top_w
-                        and 0 <= ny < top_h
-                        and (nx, ny) not in visited
-                        and not is_bg_color(sheet.get_at((nx, ny)), bg_top)
-                    ):
-                        visited.add((nx, ny))
-                        stack.append((nx, ny))
-            rw = max_x - min_x + 1
-            rh = max_y - min_y + 1
-            if 10 <= rw <= 24 and 10 <= rh <= 24:
-                bomb_rects.append(pygame.Rect(min_x, min_y, rw, rh))
+                    if x0 <= nx < x1 and y0 <= ny < y1 and (nx, ny) not in visited:
+                        if not _is_bg_color(sheet.get_at((nx, ny))[:3], bg_rgb, tolerance):
+                            visited.add((nx, ny))
+                            queue.append((nx, ny))
 
-    bomb_rects.sort(key=lambda r: r.centerx)
+            bw = max_x - min_x + 1
+            bh = max_y - min_y + 1
+            if bw >= min_w and bh >= min_h:
+                blobs.append(pygame.Rect(min_x, min_y, bw, bh))
 
-    def slice_bomb_tile(rect: pygame.Rect) -> pygame.Surface:
-        canvas = pygame.Surface((16, 16), pygame.SRCALPHA)
-        for py in range(rect.top, rect.bottom):
-            for px in range(rect.left, rect.right):
-                col = sheet.get_at((px, py))
-                if not is_bg_color(col, bg_top):
-                    dx = 8 - rect.width // 2 + (px - rect.left)
-                    dy = 15 - rect.height + (py - rect.top)
-                    if 0 <= dx < 16 and 0 <= dy < 16:
-                        canvas.set_at((dx, dy), col)
-        return pygame.transform.scale(canvas, (TILE_SIZE, TILE_SIZE))
+    blobs.sort(key=lambda r: r.x)
+    return blobs
 
-    normal_frames: list[pygame.Surface] = []
-    remote_frames: list[pygame.Surface] = []
-    if len(bomb_rects) >= 9:
-        normal_frames = [slice_bomb_tile(bomb_rects[i]) for i in (0, 1, 2, 1)]
-        remote_frames = [slice_bomb_tile(bomb_rects[i]) for i in (6, 7, 8, 7)]
 
-    # 2. 4 estágios da explosão em cruz no quadrante superior direito
-    exp_x0 = int(w * 0.34)
-    exp_y0 = int(h * 0.10)
-    exp_y1 = int(h * 0.62)
-    visited_exp = set()
-    piece_rects: list[pygame.Rect] = []
-    for y in range(exp_y0, exp_y1):
-        for x in range(exp_x0, w):
-            if (x, y) in visited_exp or is_bg_color(sheet.get_at((x, y)), bg_main):
-                continue
-            stack = [(x, y)]
-            visited_exp.add((x, y))
-            min_x = max_x = x
-            min_y = max_y = y
-            while stack:
-                cx, cy = stack.pop()
-                if cx < min_x:
-                    min_x = cx
-                if cx > max_x:
-                    max_x = cx
-                if cy < min_y:
-                    min_y = cy
-                if cy > max_y:
-                    max_y = cy
-                for nx, ny in ((cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)):
-                    if (
-                        exp_x0 <= nx < w
-                        and exp_y0 <= ny < exp_y1
-                        and (nx, ny) not in visited_exp
-                        and not is_bg_color(sheet.get_at((nx, ny)), bg_main)
-                    ):
-                        visited_exp.add((nx, ny))
-                        stack.append((nx, ny))
-            rw = max_x - min_x + 1
-            rh = max_y - min_y + 1
-            if 10 <= rw <= 24 and 10 <= rh <= 24:
-                piece_rects.append(pygame.Rect(min_x, min_y, rw, rh))
+def _build_jelly_bomb_frames() -> list[pygame.Surface]:
+    """Gera 3 quadros animados da Jelly Bomb (corpo de gelatina azul translúcida com pavio)."""
+    frames: list[pygame.Surface] = []
+    shapes = [(0.38, 0.36), (0.42, 0.32), (0.34, 0.40)]
+    cx, cy = TILE_SIZE // 2, TILE_SIZE // 2 + 3
 
-    # Cada cruz tem 9 peças: 5 na linha horizontal e 5 na vertical compartilhando o centro
-    # Ordenando por X, os 4 centros são exatamente os centros das 4 cruzes!
-    piece_rects.sort(key=lambda r: (r.centerx, r.centery))
-    explosion_stages: list[dict[str, pygame.Surface]] = []
+    for rx_ratio, ry_ratio in shapes:
+        surf = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
+        rx = int(TILE_SIZE * rx_ratio)
+        ry = int(TILE_SIZE * ry_ratio)
+        body = pygame.Rect(cx - rx, cy - ry, rx * 2, ry * 2)
+        pygame.draw.ellipse(surf, (12, 28, 64), body.inflate(4, 4))
+        pygame.draw.ellipse(surf, (36, 168, 245), body)
+        pygame.draw.ellipse(surf, (130, 232, 255), body.inflate(-6, -6))
+        # Pavio e faísca no topo
+        pygame.draw.line(surf, (230, 210, 160), (cx, body.top), (cx + 4, body.top - 5), 2)
+        pygame.draw.circle(surf, (255, 215, 60), (cx + 5, body.top - 6), 3)
+        frames.append(surf)
+    return frames
 
-    if len(piece_rects) >= 36:
-        # Divide em 4 grupos de 9 peças da esquerda para a direita
-        for stage_idx in range(4):
-            group = piece_rects[stage_idx * 9 : (stage_idx + 1) * 9]
-            # O centro é a peça que fica tanto no meio em X quanto no meio em Y
-            by_x = sorted(group, key=lambda r: r.centerx)
-            by_y = sorted(group, key=lambda r: r.centery)
-            tip_left = by_x[0]
-            mid_left = by_x[1]
-            tip_right = by_x[-1]
-            mid_right = by_x[-2]
-            tip_up = by_y[0]
-            mid_up = by_y[1]
-            tip_down = by_y[-1]
-            mid_down = by_y[-2]
-            center_candidates = [
-                r
-                for r in group
-                if r not in (tip_left, mid_left, tip_right, mid_right, tip_up, mid_up, tip_down, mid_down)
-            ]
-            center = center_candidates[0] if center_candidates else by_x[4]
 
-            def slice_fire(rect: pygame.Rect) -> pygame.Surface:
-                canvas = pygame.Surface((16, 16), pygame.SRCALPHA)
-                for py in range(rect.top, rect.bottom):
-                    for px in range(rect.left, rect.right):
-                        col = sheet.get_at((px, py))
-                        if not is_bg_color(col, bg_main):
-                            dx = 8 - rect.width // 2 + (px - rect.left)
-                            dy = 8 - rect.height // 2 + (py - rect.top)
-                            if 0 <= dx < 16 and 0 <= dy < 16:
-                                canvas.set_at((dx, dy), col)
-                return pygame.transform.scale(canvas, (TILE_SIZE, TILE_SIZE))
+def _find_sprite_file(candidates: tuple[str, ...]) -> str | None:
+    """Procura o primeiro arquivo existente em assets/sprites, assets ou na raiz."""
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    search_dirs = [
+        os.path.join(base_dir, "assets", "sprites"),
+        os.path.join(base_dir, "assets"),
+        base_dir,
+    ]
+    for folder in search_dirs:
+        for name in candidates:
+            candidate = os.path.join(folder, name)
+            if os.path.exists(candidate):
+                return candidate
+    return None
 
-            explosion_stages.append(
-                {
-                    "center": slice_fire(center),
-                    "mid_left": slice_fire(mid_left),
-                    "mid_right": slice_fire(mid_right),
-                    "mid_up": slice_fire(mid_up),
-                    "mid_down": slice_fire(mid_down),
-                    "tip_left": slice_fire(tip_left),
-                    "tip_right": slice_fire(tip_right),
-                    "tip_up": slice_fire(tip_up),
-                    "tip_down": slice_fire(tip_down),
-                }
-            )
 
-    return normal_frames, remote_frames, explosion_stages
+def _load_item2_bomb_sets() -> dict[str, list[pygame.Surface]]:
+    """Extrai os 3 quadros de cada tipo de bomba da barra superior de item2.png."""
+    sheet_path = _find_sprite_file((
+        "item2.png",
+        "itens2.png",
+        "SNES - Super Bomberman 3 - Miscellaneous - Items & Effects.png",
+    ))
+
+    fallback_normal = _build_fallback_bomb_frames((22, 34, 78), (44, 68, 138))
+    fallback_power = _build_fallback_bomb_frames((210, 65, 25), (255, 145, 50))
+    fallback_remote = _build_fallback_bomb_frames((175, 35, 95), (230, 75, 140))
+    fallback_jelly = _build_jelly_bomb_frames()
+
+    if sheet_path is None:
+        return {
+            "normal": fallback_normal,
+            "power": fallback_power,
+            "remote": fallback_remote,
+            "piercing": fallback_normal,
+            "jelly": fallback_jelly,
+        }
+
+    raw_sheet = pygame.image.load(sheet_path).convert()
+    w, h = raw_sheet.get_size()
+    bg_rgb = raw_sheet.get_at((2, 2))[:3]
+
+    strip_bottom = min(22, h)
+    for y in range(12, min(28, h)):
+        dark_px = sum(
+            1 for x in range(2, min(250, w)) if sum(raw_sheet.get_at((x, y))[:3]) < 60
+        )
+        if dark_px >= 180:
+            strip_bottom = y
+            break
+
+    blobs = _find_sprite_blobs(
+        raw_sheet,
+        x0=1,
+        y0=1,
+        x1=min(310, w),
+        y1=strip_bottom,
+        bg_rgb=bg_rgb,
+        min_w=9,
+        min_h=9,
+    )
+
+    all_frames: list[pygame.Surface] = []
+    for rect in blobs[:15]:
+        cell = pygame.Surface((18, 18), pygame.SRCALPHA)
+        dst_x = max(0, (18 - rect.width) // 2)
+        dst_y = max(0, 17 - rect.height)
+        for yy in range(rect.height):
+            for xx in range(rect.width):
+                r, g, b, _ = raw_sheet.get_at((rect.x + xx, rect.y + yy))
+                if not _is_bg_color((r, g, b), bg_rgb):
+                    cell.set_at((dst_x + xx, dst_y + yy), (r, g, b, 255))
+        all_frames.append(pygame.transform.scale(cell, (TILE_SIZE, TILE_SIZE)))
+
+    normal = all_frames[0:3] if len(all_frames) >= 3 else fallback_normal
+    power = all_frames[3:6] if len(all_frames) >= 6 else fallback_power
+    remote = all_frames[6:9] if len(all_frames) >= 9 else fallback_remote
+    piercing = all_frames[9:12] if len(all_frames) >= 12 else normal
+    jelly = all_frames[12:15] if len(all_frames) >= 15 else fallback_jelly
+
+    return {
+        "normal": normal,
+        "power": power,
+        "remote": remote,
+        "piercing": piercing,
+        "jelly": jelly,
+    }
+
+
+def _slice_sb5_tile(
+    sheet: pygame.Surface,
+    x: int,
+    y: int,
+    size: int = 16,
+) -> pygame.Surface:
+    """Recorta um tile 16x16 da explosão do Super Bomberman 5 e redimensiona para TILE_SIZE."""
+    w, h = sheet.get_size()
+    sx = max(0, min(x, w - size))
+    sy = max(0, min(y, h - size))
+    raw = sheet.subsurface(pygame.Rect(sx, sy, size, size)).copy()
+    return pygame.transform.scale(raw, (TILE_SIZE, TILE_SIZE))
+
+
+def _load_sb5_explosion_stages() -> list[dict[str, pygame.Surface]]:
+    """Extrai os 4 estágios da cruz de explosão da spritesheet do Super Bomberman 5."""
+    sheet_path = _find_sprite_file((
+        "sb5_bombs.png",
+        "SNES - Super Bomberman 5 (JPN) - Miscellaneous - Bombs and Explosions.png",
+    ))
+    if sheet_path is None:
+        return []
+
+    raw_sheet = pygame.image.load(sheet_path).convert()
+    w, h = raw_sheet.get_size()
+    bg_rgb = raw_sheet.get_at((w - 2, 2))[:3]
+    raw_sheet.set_colorkey(bg_rgb)
+
+    crosses = _find_sprite_blobs(
+        raw_sheet,
+        x0=0,
+        y0=30,
+        x1=w,
+        y1=int(h * 0.82),
+        bg_rgb=bg_rgb,
+        min_w=55,
+        min_h=55,
+        tolerance=14,
+    )
+
+    if len(crosses) < 4:
+        return []
+
+    mid_y = (min(r.centery for r in crosses) + max(r.centery for r in crosses)) // 2
+    top_row = sorted([r for r in crosses if r.centery < mid_y], key=lambda r: r.centerx)
+    bot_row = sorted([r for r in crosses if r.centery >= mid_y], key=lambda r: r.centerx)
+    ordered_crosses = (top_row + bot_row)[:4]
+
+    stages: list[dict[str, pygame.Surface]] = []
+    for rect in ordered_crosses:
+        cx, cy = rect.center
+        half = 8
+
+        stages.append({
+            "center": _slice_sb5_tile(raw_sheet, cx - half, cy - half),
+            "left_tip": _slice_sb5_tile(raw_sheet, rect.left, cy - half),
+            "left_mid": _slice_sb5_tile(raw_sheet, max(rect.left, cx - 24), cy - half),
+            "right_tip": _slice_sb5_tile(raw_sheet, rect.right - 16, cy - half),
+            "right_mid": _slice_sb5_tile(raw_sheet, min(rect.right - 16, cx + 8), cy - half),
+            "up_tip": _slice_sb5_tile(raw_sheet, cx - half, rect.top),
+            "up_mid": _slice_sb5_tile(raw_sheet, cx - half, max(rect.top, cy - 24)),
+            "down_tip": _slice_sb5_tile(raw_sheet, cx - half, rect.bottom - 16),
+            "down_mid": _slice_sb5_tile(raw_sheet, cx - half, min(rect.bottom - 16, cy + 8)),
+        })
+
+    return stages
+
+
+def _build_flight_shadow() -> pygame.Surface:
+    """Cria a sombra projetada no chão enquanto uma bomba está no ar."""
+    shadow = pygame.Surface((TILE_SIZE, TILE_SIZE), pygame.SRCALPHA)
+    pygame.draw.ellipse(shadow, (0, 0, 0, 110), (8, TILE_SIZE - 14, TILE_SIZE - 16, 10))
+    return shadow
 
 
 class Bomb:
-    """Representa uma bomba ativa, seu estado de deslize/voo e os raios da explosão."""
+    """Representa uma bomba ativa, seu deslocamento por chute/arremesso/quique e explosão."""
 
     _normal_frames: list[pygame.Surface] = []
+    _power_frames: list[pygame.Surface] = []
     _remote_frames: list[pygame.Surface] = []
+    _piercing_frames: list[pygame.Surface] = []
+    _jelly_frames: list[pygame.Surface] = []
     _explosion_stages: list[dict[str, pygame.Surface]] = []
-    _sprites_loaded: bool = False
+    _assets_loaded: bool = False
+    _flight_shadow: pygame.Surface | None = None
+
+    @classmethod
+    def preload_assets(cls) -> None:
+        """Pré-carrega todas as sprites de bombas e explosões para evitar engasgo na 1ª bomba."""
+        if cls._assets_loaded:
+            return
+        cls._assets_loaded = True
+
+        bomb_sets = _load_item2_bomb_sets()
+        cls._normal_frames = bomb_sets["normal"]
+        cls._power_frames = bomb_sets["power"]
+        cls._remote_frames = bomb_sets["remote"]
+        cls._piercing_frames = bomb_sets["piercing"]
+        cls._jelly_frames = bomb_sets["jelly"]
+        cls._explosion_stages = _load_sb5_explosion_stages()
+        cls._flight_shadow = _build_flight_shadow()
 
     def __init__(
         self,
@@ -265,24 +330,28 @@ class Bomb:
         row: int,
         fire_range: int,
         remote: bool = False,
+        piercing: bool = False,
         rules: GameRules | None = None,
+        jelly: bool = False,
+        power_bomb: bool = False,
     ) -> None:
-        if not Bomb._sprites_loaded:
-            Bomb._sprites_loaded = True
-            norm, rem, exp = _load_item2_bomb_and_explosion_sprites()
-            Bomb._normal_frames = norm if norm else _build_bomb_frames()
-            Bomb._remote_frames = rem if rem else _build_remote_bomb_frames()
-            Bomb._explosion_stages = exp
+        if not Bomb._assets_loaded:
+            Bomb.preload_assets()
 
         self.col = col
         self.row = row
-        self.fire_range = fire_range
-        self.remote = remote
+        self.power_bomb = power_bomb
+        # P-Bomb sai sempre no alcance máximo, enquanto as demais respeitam o fire_range atual
+        self.fire_range = max(fire_range, MAX_P_BOMB_RANGE) if power_bomb else fire_range
+
+        # Garante exclusividade mútua entre Bomba Perfurante e Bomba Relógio
+        self.piercing = piercing
+        self.remote = remote and not piercing
+        self.jelly = jelly
         self.rules = rules
 
         self.rect = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
         self.solid = False
-        self.airborne = False
 
         self.placed_at = pygame.time.get_ticks()
         self.exploding = False
@@ -290,29 +359,45 @@ class Bomb:
         self.finished = False
 
         self.kick_dir: tuple[int, int] = (0, 0)
-        # (tc, tr, is_center, is_tip, direction_name)
+
+        # Estado de arremesso e quiques consecutivos (com wraparound fora da borda)
+        self.in_flight: bool = False
+        self.airborne_since: int = 0
+        self.flight_start: int = 0
+        self.flight_duration: int = THROW_DURATION_MS
+        self.flight_from: tuple[int, int] = (0, 0)
+        self.flight_to: tuple[int, int] = (0, 0)
+        self.flight_dir: tuple[int, int] = (0, 0)
+        self.flight_arc_px: int = THROW_ARC_PX
+        self.flight_steps: int = 1
+        self._is_bouncing: bool = False
+        self._bounce_count: int = 0
+        self._jelly_bounces_left: int = 0
+        self.flight_pos: tuple[int, int] | None = None
+        self.flight_ground: tuple[int, int] | None = None
+
         self.blast_cells: list[tuple[int, int, bool, bool, str]] = []
         self.explosion_rects: list[pygame.Rect] = []
 
     @property
     def tile_rect(self) -> pygame.Rect:
-        """Retorna o retângulo atual da bomba para verificações de colisão e solidez."""
+        """Retângulo de colisão da bomba na grade da arena."""
         return self.rect
 
     @property
     def explosion_tiles(self) -> list[tuple[int, int]]:
-        """Retorna as coordenadas (col, row) atingidas pela explosão ativa."""
+        """Retorna as coordenadas (col, row) das chamas ativas desta bomba."""
         if not self.exploding:
             return []
         return [(tc, tr) for tc, tr, _, _, _ in self.blast_cells]
 
     def kick(self, dx: int, dy: int) -> None:
-        """Inicia o deslizamento contínuo da bomba na direção cardinal chutada."""
-        if not self.exploding and not self.airborne and (dx != 0 or dy != 0):
+        """Inicia o deslizamento da bomba na direção em que foi chutada."""
+        if not self.exploding and (dx != 0 or dy != 0):
             self.kick_dir = (dx, dy)
 
     def start_kick(self, dx: int, dy: int) -> None:
-        """Alias de compatibilidade para iniciar o deslizamento de chute."""
+        """Alias de compatibilidade para iniciar o chute da bomba."""
         self.kick(dx, dy)
 
     def _update_kick_movement(
@@ -321,7 +406,7 @@ class Bomb:
         bombs: list["Bomb"],
         enemies: list,
     ) -> None:
-        """Desloca a bomba chutada até encontrar parede, bloco, inimigo ou outra bomba."""
+        """Move a bomba chutada até colidir com parede, outra bomba ou inimigo."""
         dx, dy = self.kick_dir
         if dx == 0 and dy == 0:
             return
@@ -338,7 +423,7 @@ class Bomb:
                 if (
                     other is not self
                     and not other.exploding
-                    and not other.airborne
+                    and not other.in_flight
                     and other.rect.colliderect(next_rect)
                 ):
                     blocked = True
@@ -353,21 +438,219 @@ class Bomb:
             self.col = self.rect.centerx // TILE_SIZE
             self.row = self.rect.centery // TILE_SIZE
             self.rect.topleft = (self.col * TILE_SIZE, self.row * TILE_SIZE)
-            self.kick_dir = (0, 0)
+            if self.jelly:
+                # Jelly Bomb rebate em direção aleatória ao bater em obstáculo
+                valid_dirs = [
+                    (ndx, ndy)
+                    for ndx, ndy in DIRS.values()
+                    if (ndx, ndy) != (dx, dy)
+                    and level.is_walkable(self.col + ndx, self.row + ndy)
+                ]
+                self.kick_dir = random.choice(valid_dirs) if valid_dirs else (-dx, -dy)
+            else:
+                self.kick_dir = (0, 0)
         else:
             self.rect = next_rect
             self.col = self.rect.centerx // TILE_SIZE
             self.row = self.rect.centery // TILE_SIZE
 
-    def detonate(self, level, bombs: list["Bomb"], powerups: list) -> None:
-        """Dispara imediatamente a explosão em cruz, quebrando blocos e encadeando bombas."""
-        if self.exploding:
+    def start_throw(
+        self,
+        dest_col: int,
+        dest_row: int,
+        dx: int,
+        dy: int,
+        duration_ms: int = THROW_DURATION_MS,
+    ) -> bool:
+        """Inicia o arremesso parabólico para frente (saindo da borda e entrando do outro lado)."""
+        if self.exploding or self.in_flight:
+            return False
+        self.col = self.rect.centerx // TILE_SIZE
+        self.row = self.rect.centery // TILE_SIZE
+        self.rect.topleft = (self.col * TILE_SIZE, self.row * TILE_SIZE)
+
+        # Calcula os passos reais para frente mesmo que dest_col/dest_row já venham com wrap
+        if dx > 0:
+            steps = dest_col - self.col if dest_col > self.col else dest_col + 15 - self.col
+        elif dx < 0:
+            steps = self.col - dest_col if dest_col < self.col else self.col + 15 - dest_col
+        elif dy > 0:
+            steps = dest_row - self.row if dest_row > self.row else dest_row + 13 - self.row
+        elif dy < 0:
+            steps = self.row - dest_row if dest_row < self.row else self.row + 13 - self.row
+        else:
+            steps = 3
+
+        now = pygame.time.get_ticks()
+        self.in_flight = True
+        self.solid = False
+        self.kick_dir = (0, 0)
+        # Guarda o instante inicial do voo para congelar o pavio até estabilizar no chão
+        self.airborne_since = now
+        self.flight_start = now
+        self.flight_duration = max(1, duration_ms)
+        self.flight_from = (self.col * TILE_SIZE, self.row * TILE_SIZE)
+        self.flight_to = (dest_col * TILE_SIZE, dest_row * TILE_SIZE)
+        self.flight_dir = (dx, dy)
+        self.flight_steps = max(1, steps)
+        self.flight_arc_px = THROW_ARC_PX
+        self._is_bouncing = False
+        self._bounce_count = 0
+        self._jelly_bounces_left = random.randint(2, 3) if self.jelly else 0
+        self.flight_pos = self.flight_from
+        self.flight_ground = self.flight_from
+        return True
+
+    def _start_bounce_hop(
+        self,
+        from_col: int,
+        from_row: int,
+        dx: int,
+        dy: int,
+        now: int,
+    ) -> None:
+        """Inicia um quique curto de 1 tile na direção do impacto (com wraparound)."""
+        self.in_flight = True
+        self.solid = False
+        self.flight_start = now
+        self.flight_duration = BOUNCE_DURATION_MS
+        self.flight_from = (from_col * TILE_SIZE, from_row * TILE_SIZE)
+        self.flight_to = ((from_col + dx) * TILE_SIZE, (from_row + dy) * TILE_SIZE)
+        self.flight_dir = (dx, dy)
+        self.flight_steps = 1
+        self.flight_arc_px = BOUNCE_ARC_PX
+        self._is_bouncing = True
+        self._bounce_count += 1
+        self.flight_pos = self.flight_from
+        self.flight_ground = self.flight_from
+
+    def _is_landing_free(self, level, bombs: list["Bomb"], col: int, row: int) -> bool:
+        """Verifica se a célula de pouso está livre de paredes, blocos e outras bombas."""
+        if not (0 <= row < level.rows and 0 <= col < level.cols):
+            return False
+        if level.grid[row][col] != 0:
+            return False
+        for other in bombs:
+            if (
+                other is not self
+                and not other.exploding
+                and not other.in_flight
+                and (other.col, other.row) == (col, row)
+            ):
+                return False
+        return True
+
+    def _update_flight(self, level, bombs: list["Bomb"]) -> None:
+        """Atualiza o voo parabólico para frente, atravessando as bordas da arena."""
+        now = pygame.time.get_ticks()
+        progress = min(1.0, (now - self.flight_start) / self.flight_duration)
+
+        arena_w = level.cols * TILE_SIZE
+        arena_h = level.rows * TILE_SIZE
+        dx, dy = self.flight_dir
+
+        if self._is_bouncing:
+            # Quique de 1 tile exato na direção (dx, dy)
+            raw_x = self.flight_from[0] + dx * TILE_SIZE * progress
+            raw_y = self.flight_from[1] + dy * TILE_SIZE * progress
+        else:
+            # Arremesso inicial: calcula os passos exatos usando as dimensões reais da fase
+            start_col = self.flight_from[0] // TILE_SIZE
+            start_row = self.flight_from[1] // TILE_SIZE
+            dest_col = (self.flight_to[0] // TILE_SIZE) % level.cols
+            dest_row = (self.flight_to[1] // TILE_SIZE) % level.rows
+
+            if dx > 0:
+                steps = (dest_col - start_col) % level.cols or 3
+            elif dx < 0:
+                steps = (start_col - dest_col) % level.cols or 3
+            elif dy > 0:
+                steps = (dest_row - start_row) % level.rows or 3
+            elif dy < 0:
+                steps = (start_row - dest_row) % level.rows or 3
+            else:
+                steps = self.flight_steps
+
+            raw_x = self.flight_from[0] + dx * steps * TILE_SIZE * progress
+            raw_y = self.flight_from[1] + dy * steps * TILE_SIZE * progress
+
+        # Wraparound contínuo: sai pela borda da arena e entra quicando pelo outro lado
+        cur_x = raw_x % arena_w
+        cur_y = raw_y % arena_h
+        arc = int(self.flight_arc_px * (1.0 - (2.0 * progress - 1.0) ** 2))
+
+        self.flight_ground = (round(cur_x), round(cur_y))
+        self.flight_pos = (round(cur_x), round(cur_y) - arc)
+
+        if progress >= 1.0:
+            land_col = round(cur_x / TILE_SIZE) % level.cols
+            land_row = round(cur_y / TILE_SIZE) % level.rows
+            self._handle_touchdown(level, bombs, land_col, land_row, now)
+
+    def _handle_touchdown(
+        self,
+        level,
+        bombs: list["Bomb"],
+        land_col: int,
+        land_row: int,
+        now: int,
+    ) -> None:
+        """Decide se a bomba pousa no tile ou continua quicando para o próximo."""
+        dx, dy = self.flight_dir
+        tile_free = self._is_landing_free(level, bombs, land_col, land_row)
+
+        # Jelly Bomb continua quicando em direções aleatórias mesmo após achar piso livre
+        if tile_free and self._jelly_bounces_left > 0 and self._bounce_count < MAX_BOUNCE_HOPS:
+            self._jelly_bounces_left -= 1
+            ndir = random.choice(list(DIRS.values()))
+            self._start_bounce_hop(land_col, land_row, ndir[0], ndir[1], now)
             return
 
+        # Se caiu em parede, bloco, outra bomba ou borda ocupada: quica para o próximo tile
+        if not tile_free and self._bounce_count < MAX_BOUNCE_HOPS:
+            next_dx, next_dy = dx, dy
+            if self.jelly:
+                next_dx, next_dy = random.choice(list(DIRS.values()))
+            self._start_bounce_hop(land_col, land_row, next_dx, next_dy, now)
+            return
+
+        # Caso extremo (arena totalmente lotada): busca o piso livre mais próximo
+        if not tile_free:
+            for _ in range(max(level.cols, level.rows)):
+                land_col = (land_col + dx) % level.cols
+                land_row = (land_row + dy) % level.rows
+                if self._is_landing_free(level, bombs, land_col, land_row):
+                    break
+
+        self.in_flight = False
+        self._is_bouncing = False
+        self.col, self.row = land_col, land_row
+        self.rect.topleft = (land_col * TILE_SIZE, land_row * TILE_SIZE)
+        self.flight_pos = None
+        self.flight_ground = None
+        # Compensa todo o tempo em que a bomba ficou no ar/quicando
+        self.placed_at += now - self.airborne_since
+        self.airborne_since = 0
+        self.solid = False
+
+    def _touches_active_fire(self, bombs: list["Bomb"]) -> bool:
+        """Verifica se esta bomba entrou em contato com alguma chama já ativa."""
+        for other in bombs:
+            if other is not self and other.exploding:
+                for fc, fr in other.explosion_tiles:
+                    if (fc, fr) == (self.col, self.row):
+                        return True
+        return False
+
+    def detonate(self, level, bombs: list["Bomb"], powerups: list) -> None:
+        """Dispara a explosão em cruz, quebra blocos e encadeia bombas vizinhas."""
+        if self.exploding or self.in_flight:
+            return
+
+        now = pygame.time.get_ticks()
         self.exploding = True
-        self.airborne = False
         self.kick_dir = (0, 0)
-        self.explosion_start = pygame.time.get_ticks()
+        self.explosion_start = now
 
         self.col = self.rect.centerx // TILE_SIZE
         self.row = self.rect.centery // TILE_SIZE
@@ -387,27 +670,42 @@ class Bomb:
                     break
 
                 tile = level.grid[tr][tc]
-                if tile == TILE_HARD_WALL:
+                if tile == 1:  # TILE_HARD_WALL
                     break
 
-                if tile == TILE_SOFT_BLOCK:
+                # Destrói apenas itens que já estavam revelados antes desta explosão
+                for p in powerups:
+                    if (
+                        not p.collected
+                        and not p.destroyed
+                        and p.col == tc
+                        and p.row == tr
+                        and (now - getattr(p, "spawn_ms", 0)) > EXPLOSION_DURATION_MS
+                    ):
+                        p.trigger_destroy()
+
+                if tile == 2:  # TILE_SOFT_BLOCK
                     level.destroy_block(tc, tr)
                     drop_chance = self.rules.powerup_drop_chance if self.rules else 0.35
                     if (tc, tr) != level.exit_pos and pygame.time.get_ticks() % 100 < int(
                         drop_chance * 100
                     ):
                         powerups.append(PowerUp(tc, tr, rules=self.rules))
-                    break
 
-                for p in powerups:
-                    if not p.collected and not p.destroyed and p.col == tc and p.row == tr:
-                        p.trigger_destroy()
+                    is_tip = step == self.fire_range or not self.piercing
+                    cell_rect = pygame.Rect(tc * TILE_SIZE, tr * TILE_SIZE, TILE_SIZE, TILE_SIZE)
+                    self.blast_cells.append((tc, tr, False, is_tip, dir_name))
+                    self.explosion_rects.append(cell_rect.inflate(-6, -6))
+
+                    if not self.piercing:
+                        break
+                    continue
 
                 for other in bombs:
                     if (
                         other is not self
                         and not other.exploding
-                        and not other.airborne
+                        and not other.in_flight
                         and other.col == tc
                         and other.row == tr
                     ):
@@ -424,16 +722,22 @@ class Bomb:
         bombs: list["Bomb"],
         powerups: list,
         enemies: list,
-        dt_ms: int = 0,
+        dt_ms: int = DEFAULT_DT_MS,
     ) -> None:
-        """Atualiza o fusível, o deslocamento por chute ou o encerramento da explosão."""
+        """Atualiza o pavio, movimento de chute/voo/quique, detonação em cadeia e fogo."""
         now = pygame.time.get_ticks()
 
+        if self.in_flight:
+            self._update_flight(level, bombs)
+            if not self.in_flight and self._touches_active_fire(bombs):
+                self.detonate(level, bombs, powerups)
+            return
+
         if not self.exploding:
-            if self.airborne:
-                self.placed_at += dt_ms
-                return
             self._update_kick_movement(level, bombs, enemies)
+            if self._touches_active_fire(bombs):
+                self.detonate(level, bombs, powerups)
+                return
             if not self.remote and now - self.placed_at >= BOMB_FUSE_MS:
                 self.detonate(level, bombs, powerups)
         else:
@@ -441,38 +745,54 @@ class Bomb:
                 self.finished = True
 
     def draw(self, surface: pygame.Surface) -> None:
-        """Desenha o sprite animado da bomba ou os raios da explosão em cruz de item2.png."""
+        """Renderiza o sprite animado da bomba (inclusive no ar/quicando) ou a explosão."""
         now = pygame.time.get_ticks()
 
         if not self.exploding:
-            frames = Bomb._remote_frames if self.remote else Bomb._normal_frames
-            elapsed = now - self.placed_at
-            speed_div = 90 if (not self.remote and elapsed > BOMB_FUSE_MS - 800) else 180
-            idx = (now // speed_div) % len(frames)
-            surface.blit(frames[idx], self.rect)
+            if self.power_bomb:
+                frames = Bomb._power_frames
+            elif self.piercing:
+                frames = Bomb._piercing_frames
+            elif self.remote:
+                frames = Bomb._remote_frames
+            elif self.jelly:
+                frames = Bomb._jelly_frames
+            else:
+                frames = Bomb._normal_frames
+
+            pulse_cycle = (0, 1, 2, 1)
+            clock_now = self.airborne_since if self.in_flight else now
+            elapsed = clock_now - self.placed_at
+            speed_div = 95 if (not self.remote and elapsed > BOMB_FUSE_MS - 800) else 170
+            idx = pulse_cycle[(now // speed_div) % len(pulse_cycle)] % len(frames)
+
+            if self.in_flight and self.flight_pos is not None and self.flight_ground is not None:
+                if Bomb._flight_shadow is not None:
+                    surface.blit(Bomb._flight_shadow, self.flight_ground)
+                surface.blit(frames[idx], self.flight_pos)
+            else:
+                surface.blit(frames[idx], self.rect)
             return
 
         progress = min(0.999, (now - self.explosion_start) / EXPLOSION_DURATION_MS)
 
-        # Renderização com os sprites recortados de item2.png
+        # Renderiza os 4 estágios da explosão do Super Bomberman 5 (sb5_bombs.png)
         if Bomb._explosion_stages:
-            # Ciclo clássico: expande até o pico (0) e retrai até o estágio final (3)
-            stage_seq = (2, 1, 0, 0, 1, 2, 3)
-            stage_idx = stage_seq[int(progress * len(stage_seq))]
-            stage = Bomb._explosion_stages[stage_idx]
+            anim_order = (0, 1, 2, 3, 2, 1, 0)
+            stage_idx = anim_order[int(progress * len(anim_order))] % len(Bomb._explosion_stages)
+            stage_tiles = Bomb._explosion_stages[stage_idx]
 
             for tc, tr, is_center, is_tip, dir_name in self.blast_cells:
-                dest = (tc * TILE_SIZE, tr * TILE_SIZE)
+                base_rect = pygame.Rect(tc * TILE_SIZE, tr * TILE_SIZE, TILE_SIZE, TILE_SIZE)
                 if is_center or dir_name == "center":
-                    sprite = stage["center"]
-                elif is_tip:
-                    sprite = stage.get(f"tip_{dir_name}", stage["center"])
+                    sprite = stage_tiles["center"]
                 else:
-                    sprite = stage.get(f"mid_{dir_name}", stage["center"])
-                surface.blit(sprite, dest)
+                    suffix = "tip" if is_tip else "mid"
+                    sprite = stage_tiles[f"{dir_name}_{suffix}"]
+                surface.blit(sprite, base_rect)
             return
 
-        # Fallback procedural caso item2.png não esteja presente
+        # Fallback vetorial caso sb5_bombs.png não seja encontrado
         if progress < 0.25:
             scale = 0.65 + (progress / 0.25) * 0.35
         elif progress < 0.70:
@@ -490,7 +810,8 @@ class Bomb:
 
         for tc, tr, is_center, is_tip, dir_name in self.blast_cells:
             base_rect = pygame.Rect(tc * TILE_SIZE, tr * TILE_SIZE, TILE_SIZE, TILE_SIZE)
-            if is_center:
+
+            if is_center or dir_name == "center":
                 pygame.draw.rect(
                     surface, outer_color, base_rect.inflate(-outer_pad, -outer_pad), border_radius=8
                 )
