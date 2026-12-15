@@ -1,5 +1,6 @@
 """Entidade do jogador, pipeline de animação e lógica de itens/colisão."""
 
+import math
 import os
 import random
 import pygame
@@ -27,8 +28,9 @@ SPRITE_SCALE = PIXEL_SCALE
 BUBBLE_SCALE = 2
 DEFAULT_DT_MS = int(1000 / FPS)
 
-PLAYER_MARGIN = 4
-CORNER_SLIDE_TOLERANCE = 16
+PLAYER_MARGIN = 7
+CORNER_SLIDE_TOLERANCE = 18
+RIDING_CORNER_SLIDE_TOLERANCE = 20
 GLOVE_THROW_TILES = 3
 GLOVE_LUNGE_DURATION_MS = 140
 GLOVE_LUNGE_PX = 5
@@ -66,26 +68,27 @@ class Player:
         character: str = DEFAULT_CHARACTER,
         rules: GameRules | None = None,
     ) -> None:
-        size = TILE_SIZE - (PLAYER_MARGIN * 2)
+        size = max(12, TILE_SIZE - (PLAYER_MARGIN * 2))
         self.character = character
         self.rules = rules
 
-        self.lives: int = INITIAL_LIVES
-        self.max_bombs: int = INITIAL_BOMBS
-        self.fire_range: int = INITIAL_FIRE
-        self.speed_level: int = INITIAL_SPEED
+        cap = rules.stat_cap if rules is not None else 9
+        self.lives: int = 1 if (rules is not None and rules.reset_run_on_death) else INITIAL_LIVES
+        self.max_bombs: int = min(INITIAL_BOMBS, cap)
+        self.fire_range: int = min(INITIAL_FIRE, cap)
+        self.speed_level: int = min(INITIAL_SPEED, cap)
 
         # Flags de power-ups e estados especiais
         self.bomb_pass: bool = False
         self.wall_pass: bool = False
         self.has_remote: bool = False
         self.has_piercing: bool = False
-        self.has_power_bomb: bool = False  # P-Bomb: 1ª bomba ativa sai no alcance máximo
-        self.has_jelly_bomb: bool = False  # Jelly Bomb: bombas quicam aleatoriamente
+        self.has_power_bomb: bool = False
+        self.has_jelly_bomb: bool = False
         self.has_line_bomb: bool = False
         self.can_kick: bool = False
-        self.has_power_glove: bool = False   # Luva Azul: agarra e arremessa bomba (Z)
-        self.has_boxing_glove: bool = False  # Luva Vermelha: soca bomba à frente (V)
+        self.has_power_glove: bool = False
+        self.has_boxing_glove: bool = False
         self.carrying_bomb = None
         self.glove_lunge_until: int = 0
         self.glove_lunge_dir: tuple[int, int] = (0, 0)
@@ -133,12 +136,59 @@ class Player:
         self.zzz_font = pygame.font.SysFont("monospace", 13, bold=True)
         self.animations = self._load_animations()
 
+    @staticmethod
+    def list_available_skins() -> list[str]:
+        """Lista exclusivamente as skins presentes em assets/sprites/skins."""
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        skins_dir = os.path.join(base_dir, "assets", "sprites", "skins")
+        if not os.path.isdir(skins_dir):
+            return [DEFAULT_CHARACTER]
+
+        found: list[str] = []
+        for fname in sorted(os.listdir(skins_dir)):
+            full_path = os.path.join(skins_dir, fname)
+            if not os.path.isfile(full_path) or not fname.lower().endswith(".png"):
+                continue
+            stem = fname[:-4]
+            if stem.endswith("_sheet"):
+                stem = stem[: -len("_sheet")]
+            if stem and stem not in found:
+                found.append(stem)
+
+        return found or [DEFAULT_CHARACTER]
+
+    def _resolve_sprite_path(self, base_dir: str) -> str | None:
+        """Resolve o caminho da skin em assets/sprites/skins/ ou assets/sprites/."""
+        raw = self.character.strip()
+        if raw.endswith("_sheet.png"):
+            stem = raw[: -len("_sheet.png")]
+        elif raw.endswith(".png"):
+            stem = raw[: -len(".png")]
+        else:
+            stem = raw
+
+        candidate_names = [
+            f"{stem}_sheet.png",
+            f"{stem}.png",
+            raw,
+        ]
+        search_dirs = [
+            os.path.join(base_dir, "assets", "sprites", "skins"),
+            os.path.join(base_dir, "assets", "sprites"),
+        ]
+
+        for folder in search_dirs:
+            for filename in candidate_names:
+                full_path = os.path.join(folder, filename)
+                if os.path.exists(full_path):
+                    return full_path
+        return None
+
     def _load_animations(self) -> dict | None:
         """Carrega e organiza os quadros de animação da spritesheet do personagem."""
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        sheet_file = f"{self.character}_sheet.png"
-        sprite_path = os.path.join(base_dir, "assets", "sprites", sheet_file)
-        if not os.path.exists(sprite_path):
+        sprite_path = self._resolve_sprite_path(base_dir)
+        if sprite_path is None:
             return None
 
         sheet = pygame.image.load(sprite_path).convert_alpha()
@@ -300,8 +350,14 @@ class Player:
     @staticmethod
     def _load_zzz_bubbles(base_dir: str) -> list:
         """Carrega os sprites das bolhas de sono (Zzz) a partir da sheet principal."""
-        path = os.path.join(base_dir, "assets", "sprites", "black_sheet.png")
-        if not os.path.exists(path):
+        for folder in (
+            os.path.join(base_dir, "assets", "sprites", "skins"),
+            os.path.join(base_dir, "assets", "sprites"),
+        ):
+            path = os.path.join(folder, "black_sheet.png")
+            if os.path.exists(path):
+                break
+        else:
             return []
         sheet = pygame.image.load(path).convert_alpha()
         frames = []
@@ -404,7 +460,6 @@ class Player:
             self.carrying_bomb = None
             return
 
-        # Pausa o cronômetro de explosão enquanto o jogador segura a bomba
         bomb.placed_at += max(0, dt_ms)
         bomb.solid = False
         bomb.kick_dir = (0, 0)
@@ -421,7 +476,6 @@ class Player:
         p_col = self.rect.centerx // TILE_SIZE
         p_row = self.rect.centery // TILE_SIZE
 
-        # 1. Se já está segurando uma bomba, arremessa 3 tiles para frente
         if self.carrying_bomb is not None:
             bomb = self.carrying_bomb
             self.carrying_bomb = None
@@ -437,7 +491,6 @@ class Player:
             self._trigger_glove_lunge(dx, dy)
             return True
 
-        # 2. Luva Azul (Power Glove): agarra uma bomba parada sob o próprio jogador
         if self.has_power_glove and not self.is_riding:
             for bomb in bombs:
                 if (
@@ -513,9 +566,10 @@ class Player:
         self.has_power_glove = False
         self.has_boxing_glove = False
         self.has_heart = False
-        self.max_bombs = INITIAL_BOMBS
-        self.fire_range = INITIAL_FIRE
-        self.speed_level = INITIAL_SPEED
+        cap = self.rules.stat_cap if self.rules is not None else 9
+        self.max_bombs = min(INITIAL_BOMBS, cap)
+        self.fire_range = min(INITIAL_FIRE, cap)
+        self.speed_level = min(INITIAL_SPEED, cap)
         self.louie = None
         self.parked_louies.clear()
 
@@ -597,6 +651,7 @@ class Player:
                 self.moving,
                 active_emote=self.active_emote,
                 dt_ms=step_ms,
+                speed_level=self.speed_level,
             )
             self.louie.update_actions(
                 self,
@@ -613,8 +668,9 @@ class Player:
                 elif hasattr(self, "_last_grid"):
                     old_x, old_y = self.x, self.y
                     dx, dy = self.louie.dash_dir
-                    self.move(dx * 4.5, dy * 4.5, self._last_grid, self._last_bombs)
-                    if self.x == old_x and self.y == old_y:
+                    dash_speed = max(4.5, self.speed * 1.65)
+                    self.move(dx * dash_speed, dy * dash_speed, self._last_grid, self._last_bombs)
+                    if abs(self.x - old_x) < 0.1 and abs(self.y - old_y) < 0.1:
                         self.louie.dashing = False
 
         if self.active_emote and self._can_emote():
@@ -690,53 +746,95 @@ class Player:
             return not self.wall_pass
         return tile in SOLID_TILES and tile != TILE_EXIT
 
-    def _try_corner_slide_x(self, dx: float, level_grid: list[list[int]], bombs: list) -> None:
-        """Suaviza a entrada em corredores perpendiculares durante movimento horizontal."""
-        if self.rules and not self.rules.enable_corner_sliding:
-            return
+    def _is_cell_passable(
+        self, col: int, row: int, level_grid: list[list[int]], bombs: list
+    ) -> bool:
+        """Verifica se a célula (col, row) está livre de paredes e bombas sólidas."""
         rows = len(level_grid)
-        cols = len(level_grid[0])
-        center_row = self.rect.centery // TILE_SIZE
-        target_col = (
-            (self.rect.right + 2) // TILE_SIZE if dx > 0 else (self.rect.left - 2) // TILE_SIZE
-        )
-        if not (0 <= center_row < rows and 0 <= target_col < cols):
-            return
-        if self._is_tile_blocking(level_grid[center_row][target_col]):
-            return
-        ideal_y = (center_row * TILE_SIZE) + PLAYER_MARGIN
-        diff = ideal_y - self.y
-        if 0 < abs(diff) <= CORNER_SLIDE_TOLERANCE:
-            step = min(abs(dx), abs(diff)) * (1 if diff > 0 else -1)
-            self.y += step
-            self.rect.y = round(self.y)
-            if self.check_collision(level_grid, bombs):
-                self.y -= step
-                self.rect.y = round(self.y)
+        cols = len(level_grid[0]) if rows > 0 else 0
+        if not (0 <= row < rows and 0 <= col < cols):
+            return False
+        if self._is_tile_blocking(level_grid[row][col]):
+            return False
+        if not self.bomb_pass:
+            for bomb in bombs:
+                if (
+                    bomb is not self.carrying_bomb
+                    and bomb.solid
+                    and not bomb.exploding
+                    and not getattr(bomb, "in_flight", False)
+                    and (bomb.col, bomb.row) == (col, row)
+                ):
+                    return False
+        return True
 
-    def _try_corner_slide_y(self, dy: float, level_grid: list[list[int]], bombs: list) -> None:
-        """Suaviza a entrada em corredores perpendiculares durante movimento vertical."""
+    def _corner_nudge_y(self, step_x: float, level_grid: list[list[int]], bombs: list) -> bool:
+        """Desliza na vertical quando X esbarra na quina, sem travar na diagonal."""
         if self.rules and not self.rules.enable_corner_sliding:
-            return
-        rows = len(level_grid)
-        cols = len(level_grid[0])
-        center_col = self.rect.centerx // TILE_SIZE
-        target_row = (
-            (self.rect.bottom + 2) // TILE_SIZE if dy > 0 else (self.rect.top - 2) // TILE_SIZE
+            return False
+        tolerance = RIDING_CORNER_SLIDE_TOLERANCE if self.is_riding else CORNER_SLIDE_TOLERANCE
+        col_ahead = (
+            (self.rect.right + 1) // TILE_SIZE if step_x > 0 else (self.rect.left - 1) // TILE_SIZE
         )
-        if not (0 <= target_row < rows and 0 <= center_col < cols):
-            return
-        if self._is_tile_blocking(level_grid[target_row][center_col]):
-            return
-        ideal_x = (center_col * TILE_SIZE) + PLAYER_MARGIN
-        diff = ideal_x - self.x
-        if 0 < abs(diff) <= CORNER_SLIDE_TOLERANCE:
-            step = min(abs(dy), abs(diff)) * (1 if diff > 0 else -1)
-            self.x += step
-            self.rect.x = round(self.x)
-            if self.check_collision(level_grid, bombs):
-                self.x -= step
-                self.rect.x = round(self.x)
+        base_row = self.rect.centery // TILE_SIZE
+
+        best_diff: float | None = None
+        for cand_row in (base_row, base_row - 1, base_row + 1):
+            if not self._is_cell_passable(col_ahead, cand_row, level_grid, bombs):
+                continue
+            ideal_y = (cand_row * TILE_SIZE) + PLAYER_MARGIN
+            diff = ideal_y - self.y
+            if 0.0 < abs(diff) <= tolerance:
+                if best_diff is None or abs(diff) < abs(best_diff):
+                    best_diff = diff
+
+        if best_diff is None:
+            return False
+
+        old_y = self.y
+        min_step = 3.0 if self.is_riding else 2.5
+        nudge = min(max(abs(step_x) * 1.4, min_step), abs(best_diff)) * (1.0 if best_diff > 0 else -1.0)
+        self.y += nudge
+        self.rect.y = round(self.y)
+        if not self.check_collision(level_grid, bombs):
+            return True
+        self.y = old_y
+        self.rect.y = round(self.y)
+        return False
+
+    def _corner_nudge_x(self, step_y: float, level_grid: list[list[int]], bombs: list) -> bool:
+        """Desliza na horizontal quando Y esbarra na quina, sem travar na diagonal."""
+        if self.rules and not self.rules.enable_corner_sliding:
+            return False
+        tolerance = RIDING_CORNER_SLIDE_TOLERANCE if self.is_riding else CORNER_SLIDE_TOLERANCE
+        row_ahead = (
+            (self.rect.bottom + 1) // TILE_SIZE if step_y > 0 else (self.rect.top - 1) // TILE_SIZE
+        )
+        base_col = self.rect.centerx // TILE_SIZE
+
+        best_diff: float | None = None
+        for cand_col in (base_col, base_col - 1, base_col + 1):
+            if not self._is_cell_passable(cand_col, row_ahead, level_grid, bombs):
+                continue
+            ideal_x = (cand_col * TILE_SIZE) + PLAYER_MARGIN
+            diff = ideal_x - self.x
+            if 0.0 < abs(diff) <= tolerance:
+                if best_diff is None or abs(diff) < abs(best_diff):
+                    best_diff = diff
+
+        if best_diff is None:
+            return False
+
+        old_x = self.x
+        min_step = 3.0 if self.is_riding else 2.5
+        nudge = min(max(abs(step_y) * 1.4, min_step), abs(best_diff)) * (1.0 if best_diff > 0 else -1.0)
+        self.x += nudge
+        self.rect.x = round(self.x)
+        if not self.check_collision(level_grid, bombs):
+            return True
+        self.x = old_x
+        self.rect.x = round(self.x)
+        return False
 
     def _try_kick_bomb(self, dx: float, dy: float, bombs: list) -> None:
         """Chuta bombas sólidas no solo caso o jogador possua o power-up Bomb Kick."""
@@ -754,28 +852,94 @@ class Player:
             ):
                 bomb.kick(dir_x, dir_y)
 
+    def _step_x(
+        self,
+        step_x: float,
+        level_grid: list[list[int]],
+        bombs: list,
+        allow_nudge: bool = True,
+    ) -> bool:
+        """Aplica um sub-passo horizontal e tenta deslizar na quina se bloquear."""
+        if step_x == 0:
+            return True
+        old_x = self.x
+        self.x += step_x
+        self.rect.x = round(self.x)
+        if not self.check_collision(level_grid, bombs):
+            return True
+
+        self._try_kick_bomb(step_x, 0.0, bombs)
+        self.x = old_x
+        self.rect.x = round(self.x)
+
+        if allow_nudge and self._corner_nudge_y(step_x, level_grid, bombs):
+            self.x += step_x
+            self.rect.x = round(self.x)
+            if not self.check_collision(level_grid, bombs):
+                return True
+            self.x = old_x
+            self.rect.x = round(self.x)
+        return False
+
+    def _step_y(
+        self,
+        step_y: float,
+        level_grid: list[list[int]],
+        bombs: list,
+        allow_nudge: bool = True,
+    ) -> bool:
+        """Aplica um sub-passo vertical e tenta deslizar na quina se bloquear."""
+        if step_y == 0:
+            return True
+        old_y = self.y
+        self.y += step_y
+        self.rect.y = round(self.y)
+        if not self.check_collision(level_grid, bombs):
+            return True
+
+        self._try_kick_bomb(0.0, step_y, bombs)
+        self.y = old_y
+        self.rect.y = round(self.y)
+
+        if allow_nudge and self._corner_nudge_x(step_y, level_grid, bombs):
+            self.y += step_y
+            self.rect.y = round(self.y)
+            if not self.check_collision(level_grid, bombs):
+                return True
+            self.y = old_y
+            self.rect.y = round(self.y)
+        return False
+
     def move(self, dx: float, dy: float, level_grid: list[list[int]], bombs: list) -> None:
-        """Desloca o jogador nos eixos X e Y resolvendo paredes, bombas e corner sliding."""
+        """Desloca o jogador em sub-passos mantendo curvas e diagonais livres de travamentos."""
         if self.is_busy:
             return
-        if dx != 0:
-            self.x += dx
-            self.rect.x = round(self.x)
-            if self.check_collision(level_grid, bombs):
-                self._try_kick_bomb(dx, 0.0, bombs)
-                self.x -= dx
-                self.rect.x = round(self.x)
-                if dy == 0:
-                    self._try_corner_slide_x(dx, level_grid, bombs)
-        if dy != 0:
-            self.y += dy
-            self.rect.y = round(self.y)
-            if self.check_collision(level_grid, bombs):
-                self._try_kick_bomb(0.0, dy, bombs)
-                self.y -= dy
-                self.rect.y = round(self.y)
-                if dx == 0:
-                    self._try_corner_slide_y(dy, level_grid, bombs)
+
+        max_delta = max(abs(dx), abs(dy))
+        if max_delta == 0:
+            return
+
+        is_diagonal = dx != 0 and dy != 0
+        substeps = max(1, math.ceil(max_delta / 2.0))
+        step_x = dx / substeps
+        step_y = dy / substeps
+
+        for _ in range(substeps):
+            if is_diagonal:
+                # Em movimento diagonal, evita que um nudge cancele o outro eixo
+                moved_x = self._step_x(step_x, level_grid, bombs, allow_nudge=False)
+                moved_y = self._step_y(step_y, level_grid, bombs, allow_nudge=False)
+                if not moved_x and step_x != 0:
+                    self._step_x(step_x, level_grid, bombs, allow_nudge=True)
+                if not moved_y and step_y != 0:
+                    self._step_y(step_y, level_grid, bombs, allow_nudge=True)
+            else:
+                if self.direction in ("up", "down"):
+                    self._step_y(step_y, level_grid, bombs, allow_nudge=True)
+                    self._step_x(step_x, level_grid, bombs, allow_nudge=True)
+                else:
+                    self._step_x(step_x, level_grid, bombs, allow_nudge=True)
+                    self._step_y(step_y, level_grid, bombs, allow_nudge=True)
 
     def update_bomb_solidity(self, bombs: list) -> None:
         """Torna sólidas as bombas plantadas assim que o jogador sai de cima delas."""
@@ -788,15 +952,23 @@ class Player:
                     bomb.solid = True
 
     def check_collision(self, level_grid: list[list[int]], bombs: list) -> bool:
-        """Verifica sobreposição com paredes sólidas e bombas firmes no chão."""
-        for row_index, row in enumerate(level_grid):
-            for col_index, tile in enumerate(row):
-                if self._is_tile_blocking(tile):
-                    wall_rect = pygame.Rect(
-                        col_index * TILE_SIZE, row_index * TILE_SIZE, TILE_SIZE, TILE_SIZE
-                    )
-                    if self.rect.colliderect(wall_rect):
-                        return True
+        """Verifica sobreposição apenas com os tiles tocados pela hitbox e bombas sólidas."""
+        rows = len(level_grid)
+        if rows == 0:
+            return False
+        cols = len(level_grid[0])
+
+        min_col = max(0, self.rect.left // TILE_SIZE)
+        max_col = min(cols - 1, (self.rect.right - 1) // TILE_SIZE)
+        min_row = max(0, self.rect.top // TILE_SIZE)
+        max_row = min(rows - 1, (self.rect.bottom - 1) // TILE_SIZE)
+
+        for row_index in range(min_row, max_row + 1):
+            row = level_grid[row_index]
+            for col_index in range(min_col, max_col + 1):
+                if self._is_tile_blocking(row[col_index]):
+                    return True
+
         if not self.bomb_pass:
             for bomb in bombs:
                 if (
@@ -842,7 +1014,7 @@ class Player:
             self.louie.reset_actions()
 
         if full_game_over:
-            self.lives = INITIAL_LIVES
+            self.lives = 1 if (self.rules is not None and self.rules.reset_run_on_death) else INITIAL_LIVES
             self._clear_collected_upgrades()
 
         self.direction = "down"
@@ -862,6 +1034,8 @@ class Player:
 
     def mount_louie(self, variant: str = "green") -> None:
         """Monta o jogador em uma nova instância da variante de Louie especificada."""
+        if self.rules is not None and not self.rules.allow_pets:
+            return
         self._drop_carried_bomb()
         self.louie = LouieMount(variant=variant)
         self.active_emote = None
@@ -938,16 +1112,31 @@ class Player:
         dx = 0.0
         dy = 0.0
         if left:
-            dx = -self.speed
-            self.direction = "left"
+            dx -= self.speed
         if right:
-            dx = self.speed
-            self.direction = "right"
+            dx += self.speed
         if up:
-            dy = -self.speed
-            self.direction = "up"
+            dy -= self.speed
         if down:
-            dy = self.speed
+            dy += self.speed
+
+        if dx != 0 and dy != 0:
+            # Mantém velocidade constante na diagonal sem perder direção atual
+            scale = 1.0 / math.sqrt(2.0)
+            dx *= scale
+            dy *= scale
+            if self.direction not in (
+                "left" if dx < 0 else "right",
+                "up" if dy < 0 else "down",
+            ):
+                self.direction = "left" if dx < 0 else "right"
+        elif dx < 0:
+            self.direction = "left"
+        elif dx > 0:
+            self.direction = "right"
+        elif dy < 0:
+            self.direction = "up"
+        elif dy > 0:
             self.direction = "down"
 
         if dx != 0 or dy != 0:
@@ -1109,7 +1298,6 @@ class Player:
 
         surface.blit(sprite, sprite_rect)
 
-        # Desenha a bomba carregada acima da cabeça do personagem (Luva Azul)
         if self.carrying_bomb is not None and not self.carrying_bomb.exploding:
             self.carrying_bomb.draw(surface)
 

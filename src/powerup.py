@@ -11,12 +11,13 @@ from src.settings import TILE_SIZE
 ITEM_STRIDE = 17
 ITEM_ICON_SIZE = 16
 
-# Coordenadas exatas dos ícones em item2.png.
-# A moldura vermelha de 16x16 é uma guia do ripper; a arte útil fica no miolo 14x14.
-_ICON_P_BOMB = (107, 86)
-_ICON_JELLY_BOMB = (166, 86)
-_ICON_PIERCING_BOMB = (186, 86)
-_ICON_LINE_BOMB = (48, 105)
+# ---------------------------------------------------------------------------
+# Ícones do item2.png (Super Bomberman 3)
+# Coordenadas exatas da moldura vermelha 16x16 (miolo 14x14 em x+1, y+1).
+# ---------------------------------------------------------------------------
+_ICON_P_BOMB = (107, 86)        # bomba com a letra P (power_bomb)
+_ICON_JELLY_BOMB = (166, 86)    # gota de gelatina azul-acinzentada (jelly_bomb)
+_ICON_PIERCING_BOMB = (186, 86) # bomba com espinhos (piercing_bomb)
 
 ITEM2_ICON_RECTS: dict[str, tuple[int, int]] = {
     "power_bomb": _ICON_P_BOMB,
@@ -24,25 +25,37 @@ ITEM2_ICON_RECTS: dict[str, tuple[int, int]] = {
     "piercing_bomb": _ICON_PIERCING_BOMB,
 }
 
-# Cores de fundo da sheet que devem ficar transparentes.
+# Cores de fundo dentro da moldura do item2.png (viram transparentes)
 ITEM2_KEY_COLORS = frozenset({(112, 136, 88), (48, 160, 88)})
 
-# Cores reserva para a moldura, caso itens.png não esteja disponível.
+# Coordenadas (col, row_vermelho, row_azul) na grade 16x16 do Super Bomberman 4
+SB4_GRID_POS: dict[str, tuple[int, int, int]] = {
+    "power_glove": (3, 1, 5),  # Luva azul de agarrar/arremessar
+    "boxing_glove": (3, 0, 4), # Luva vermelha de socar
+}
+
+# Estilo padrão da moldura dos itens (amostrado da itens.png; estes são reserva)
 DEFAULT_FRAME_BORDER_A = (109, 36, 182)
 DEFAULT_FRAME_BORDER_B = (182, 145, 255)
 DEFAULT_FRAME_BG = (109, 145, 255)
 
-# Coordenadas (col, row_vermelho, row_azul) na grade 16x16 do Super Bomberman 4
-SB4_GRID_POS: dict[str, tuple[int, int, int]] = {
-    "piercing_bomb": (6, 0, 4),  # Bomba com espinhos
-    "power_glove":   (3, 1, 5),  # Luva azul de agarrar/arremessar
-    "boxing_glove":  (3, 0, 4),  # Luva vermelha de socar
-}
-
-OG_PLUS_ALLOWED_SPECIALS = frozenset({
+OG_ALLOWED_ITEMS = frozenset({
     "bomb_kick",
     "bomb_pass",
     "wall_pass",
+    "remote_bomb",
+    "piercing_bomb",
+    "line_bomb",
+    "heart",
+    "invincible",
+    "extra_life",
+})
+
+OG_PLUS_ALLOWED_ITEMS = frozenset({
+    "bomb_kick",
+    "bomb_pass",
+    "wall_pass",
+    "heart",
     "invincible",
 })
 
@@ -68,7 +81,7 @@ ITEM_CATALOG: dict[str, ItemSpec] = {
     "bomb_pass":     ItemSpec("bomb_pass",     "special", (4, 0),  weight=8,  og_classic=True),
     "extra_life":    ItemSpec("extra_life",    "special", (5, 0),  weight=4,  og_classic=True),
     "skull":         ItemSpec("skull",         "hazard",  (6, 0),  weight=8,  og_classic=True),
-    "line_bomb":     ItemSpec("line_bomb",     "special", (7, 0),  weight=7,  og_classic=False),
+    "line_bomb":     ItemSpec("line_bomb",     "special", (7, 0),  weight=7,  og_classic=True),
     "time_stop":     ItemSpec("time_stop",     "special", (8, 0),  weight=7,  og_classic=True, requires_timer=True),
     "bomb_kick":     ItemSpec("bomb_kick",     "special", (9, 0),  weight=10, og_classic=True),
     "speed_down":    ItemSpec("speed_down",    "hazard",  (10, 0), weight=7,  og_classic=True),
@@ -107,13 +120,29 @@ def _find_sprite_file(base_dir: str, candidates: tuple[str, ...]) -> str | None:
     return None
 
 
+def _compose_framed_icon(
+    art_14x14: pygame.Surface,
+    border_colors: tuple[tuple[int, int, int], tuple[int, int, int]],
+    bg_color: tuple[int, int, int],
+) -> list[pygame.Surface]:
+    """Encaixa a arte 14x14 na moldura padrão 16x16 da itens.png e gera os 2 quadros."""
+    frames: list[pygame.Surface] = []
+    for border in border_colors:
+        tile = pygame.Surface((ITEM_ICON_SIZE, ITEM_ICON_SIZE), pygame.SRCALPHA)
+        tile.fill(border)
+        tile.fill(bg_color, pygame.Rect(1, 1, ITEM_ICON_SIZE - 2, ITEM_ICON_SIZE - 2))
+        tile.blit(art_14x14, (1, 1))
+        frames.append(pygame.transform.scale(tile, (TILE_SIZE, TILE_SIZE)))
+    return frames
+
+
 def _build_item2_icon_frames(
     sheet: pygame.Surface,
     top_left: tuple[int, int],
     border_colors: tuple[tuple[int, int, int], tuple[int, int, int]],
     bg_color: tuple[int, int, int],
 ) -> list[pygame.Surface]:
-    """Recorta a arte 14x14, remove o fundo verde e monta os quadros do item."""
+    """Extrai o miolo 14x14 do item2.png removendo fundos verdes e aplica a moldura padrão."""
     x0, y0 = top_left
     if x0 + 15 > sheet.get_width() or y0 + 15 > sheet.get_height():
         return []
@@ -126,58 +155,99 @@ def _build_item2_icon_frames(
                 continue
             art.set_at((dx, dy), (color.r, color.g, color.b, 255))
 
-    frames: list[pygame.Surface] = []
-    for border in border_colors:
-        tile = pygame.Surface((ITEM_ICON_SIZE, ITEM_ICON_SIZE), pygame.SRCALPHA)
-        tile.fill(border)
-        tile.fill(bg_color, pygame.Rect(1, 1, ITEM_ICON_SIZE - 2, ITEM_ICON_SIZE - 2))
-        tile.blit(art, (1, 1))
-        frames.append(pygame.transform.scale(tile, (TILE_SIZE, TILE_SIZE)))
-    return frames
+    return _compose_framed_icon(art, border_colors, bg_color)
 
 
-def _slice_sb4_frames(
+def _build_sb4_icon_frames(
     sheet: pygame.Surface,
     col: int,
     row_red: int,
-    row_blue: int,
+    border_colors: tuple[tuple[int, int, int], tuple[int, int, int]],
+    bg_color: tuple[int, int, int],
 ) -> list[pygame.Surface]:
-    """Recorta os quadros vermelho e azul (16x16 exatos) da sheet do Super Bomberman 4."""
-    frames: list[pygame.Surface] = []
-    for row in (row_red, row_blue):
-        src = pygame.Rect(
-            col * ITEM_ICON_SIZE,
-            row * ITEM_ICON_SIZE,
-            ITEM_ICON_SIZE,
-            ITEM_ICON_SIZE,
-        )
-        if src.right <= sheet.get_width() and src.bottom <= sheet.get_height():
-            raw = sheet.subsurface(src).copy()
-            frames.append(pygame.transform.scale(raw, (TILE_SIZE, TILE_SIZE)))
-    return frames
+    """Extrai, limpa e centraliza o miolo da sheet do SB4 na moldura padrão 16x16."""
+    x0 = col * ITEM_ICON_SIZE
+    y0 = row_red * ITEM_ICON_SIZE
+    if x0 + ITEM_ICON_SIZE > sheet.get_width() or y0 + ITEM_ICON_SIZE > sheet.get_height():
+        return []
+
+    inner_bg = sheet.get_at((x0 + 1, y0 + 1))
+    inner_bg_rgb = (inner_bg.r, inner_bg.g, inner_bg.b)
+
+    raw_inner = pygame.Surface((14, 14), pygame.SRCALPHA)
+    min_x, min_y = 14, 14
+    max_x, max_y = -1, -1
+
+    for dy in range(14):
+        for dx in range(14):
+            c = sheet.get_at((x0 + 1 + dx, y0 + 1 + dy))
+            rgb = (c.r, c.g, c.b)
+            if c.a == 0 or rgb == inner_bg_rgb or rgb in ITEM2_KEY_COLORS:
+                continue
+            raw_inner.set_at((dx, dy), (c.r, c.g, c.b, 255))
+            if dx < min_x:
+                min_x = dx
+            if dy < min_y:
+                min_y = dy
+            if dx > max_x:
+                max_x = dx
+            if dy > max_y:
+                max_y = dy
+
+    art = pygame.Surface((14, 14), pygame.SRCALPHA)
+    if max_x >= min_x and max_y >= min_y:
+        crop_rect = pygame.Rect(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+        cropped = raw_inner.subsurface(crop_rect)
+        dst_x = max(0, (14 - cropped.get_width()) // 2)
+        dst_y = max(0, (14 - cropped.get_height()) // 2)
+        art.blit(cropped, (dst_x, dst_y))
+    else:
+        art.blit(raw_inner, (0, 0))
+
+    return _compose_framed_icon(art, border_colors, bg_color)
 
 
-def roll_item_id(rules: GameRules) -> str:
+def is_item_allowed_by_rules(item_id: str, rules: GameRules | None) -> bool:
+    """Verifica se um item específico pode aparecer ou ser aplicado nas regras ativas."""
+    if rules is None:
+        return True
+    if not rules.allow_any_items:
+        return False
+    if rules.ban_full_fire and item_id == "full_fire":
+        return False
+
+    spec = ITEM_CATALOG.get(item_id)
+    if spec is None:
+        return False
+
+    if spec.category == "basic" and not rules.allow_basic_powerups:
+        return False
+    if item_id == "louie_egg" and not rules.allow_pets:
+        return False
+    if spec.requires_timer and not rules.has_stage_timer:
+        return False
+
+    if rules.og_tier == "og":
+        return item_id in OG_ALLOWED_ITEMS
+    if rules.og_tier == "og_plus":
+        return item_id in OG_PLUS_ALLOWED_ITEMS
+
+    return True
+
+
+def roll_item_id(rules: GameRules) -> str | None:
     """Sorteia aleatoriamente (com pesos) um item permitido pelas GameRules ativas."""
-    candidates: list[ItemSpec] = []
-    for spec in ITEM_CATALOG.values():
-        if spec.category == "basic" and not rules.allow_basic_powerups:
-            continue
+    if not rules.allow_any_items:
+        return None
 
-        if rules.og_tier == "og_plus":
-            if spec.category != "basic" and spec.item_id not in OG_PLUS_ALLOWED_SPECIALS:
-                continue
-        elif rules.og_tier == "og":
-            if not spec.og_classic:
-                continue
-
-        if spec.requires_timer and not rules.has_stage_timer:
-            continue
-
-        candidates.append(spec)
+    candidates: list[ItemSpec] = [
+        spec
+        for spec in ITEM_CATALOG.values()
+        if is_item_allowed_by_rules(spec.item_id, rules)
+    ]
 
     if not candidates:
-        return "bomb_pass"
+        return None
 
     weights = [c.weight for c in candidates]
     return random.choices(candidates, weights=weights, k=1)[0].item_id
@@ -199,12 +269,13 @@ class PowerUp:
     ) -> None:
         self.col = col
         self.row = row
-        self.item_id = item_id or (
+        chosen_id = item_id or (
             roll_item_id(rules) if rules is not None else "bomb_up"
         )
+        self.item_id = chosen_id or "bomb_pass"
         self.rect = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
         self.spawn_ms = pygame.time.get_ticks()
-        self.collected = False
+        self.collected = chosen_id is None
         self.destroyed = False
         self.destroy_start = 0
 
@@ -212,7 +283,7 @@ class PowerUp:
 
     @classmethod
     def _ensure_assets_loaded(cls) -> None:
-        """Carrega os itens de itens.png, item2.png (itens 6 e 9) e sb4_items.png."""
+        """Carrega os ícones de itens.png, item2.png e sb4_items.png com moldura padronizada."""
         if cls._assets_loaded:
             return
         cls._assets_loaded = True
@@ -220,12 +291,22 @@ class PowerUp:
         base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         sprites_dir = os.path.join(base_dir, "assets", "sprites")
 
-        # 1. Itens clássicos originais do itens.png
+        border_a = DEFAULT_FRAME_BORDER_A
+        border_b = DEFAULT_FRAME_BORDER_B
+        frame_bg = DEFAULT_FRAME_BG
+
         sprite_path = os.path.join(sprites_dir, "itens.png")
         if os.path.exists(sprite_path):
             sheet = pygame.image.load(sprite_path).convert_alpha()
+            c = sheet.get_at((0, 0))
+            border_a = (c.r, c.g, c.b)
+            c = sheet.get_at((0, ITEM_STRIDE))
+            border_b = (c.r, c.g, c.b)
+            c = sheet.get_at((3, 3))
+            frame_bg = (c.r, c.g, c.b)
+
             for item_id, spec in ITEM_CATALOG.items():
-                if item_id in SB4_GRID_POS or item_id in {"power_bomb", "jelly_bomb"}:
+                if item_id in ITEM2_ICON_RECTS or item_id in SB4_GRID_POS:
                     continue
                 ic, _ = spec.grid_pos
                 frames: list[pygame.Surface] = []
@@ -239,39 +320,23 @@ class PowerUp:
                 if frames:
                     cls._sprites[item_id] = frames
 
-        # 2. Ícones de item2.png usando coordenadas exatas e remoção do fundo verde.
-        # Mantém a busca em nomes alternativos para compatibilidade com diferentes pastas/assets.
-        item2_candidates = (
-            "item2.png",
-            "itens2.png",
-            "346969.png",
-            "SNES - Super Bomberman 3 - Miscellaneous - Items & Effects.png",
+        item2_path = _find_sprite_file(
+            base_dir,
+            (
+                "item2.png",
+                "itens2.png",
+                "346969.png",
+                "SNES - Super Bomberman 3 - Miscellaneous - Items & Effects.png",
+            ),
         )
-        item2_path = _find_sprite_file(base_dir, item2_candidates)
         if item2_path is not None:
-            item2_sheet = pygame.image.load(item2_path).convert_alpha()
+            sheet2 = pygame.image.load(item2_path).convert_alpha()
+            for item_id, (ix, iy) in ITEM2_ICON_RECTS.items():
+                if ix + ITEM_ICON_SIZE <= sheet2.get_width() and iy + ITEM_ICON_SIZE <= sheet2.get_height():
+                    cls._sprites[item_id] = _build_item2_icon_frames(
+                        sheet2, (ix, iy), (border_a, border_b), frame_bg
+                    )
 
-            border_a = DEFAULT_FRAME_BORDER_A
-            border_b = DEFAULT_FRAME_BORDER_B
-            frame_bg = DEFAULT_FRAME_BG
-
-            # Quando itens.png existe, usa as mesmas cores de moldura dos itens clássicos.
-            if os.path.exists(sprite_path):
-                color = sheet.get_at((0, 0))
-                border_a = (color.r, color.g, color.b)
-                color = sheet.get_at((0, ITEM_STRIDE))
-                border_b = (color.r, color.g, color.b)
-                color = sheet.get_at((3, 3))
-                frame_bg = (color.r, color.g, color.b)
-
-            for item_id, position in ITEM2_ICON_RECTS.items():
-                frames = _build_item2_icon_frames(
-                    item2_sheet, position, (border_a, border_b), frame_bg
-                )
-                if frames:
-                    cls._sprites[item_id] = frames
-
-        # 3. Bomba Perfurante e as duas Luvas da sheet do Super Bomberman 4
         sb4_path = _find_sprite_file(
             base_dir,
             (
@@ -281,12 +346,13 @@ class PowerUp:
         )
         if sb4_path is not None:
             sb4_sheet = pygame.image.load(sb4_path).convert_alpha()
-            for item_id, (col, row_red, row_blue) in SB4_GRID_POS.items():
-                frames = _slice_sb4_frames(sb4_sheet, col, row_red, row_blue)
+            for item_id, (col, row_red, _) in SB4_GRID_POS.items():
+                frames = _build_sb4_icon_frames(
+                    sb4_sheet, col, row_red, (border_a, border_b), frame_bg
+                )
                 if frames:
                     cls._sprites[item_id] = frames
 
-        # 4. Animação de destruição de item
         destroy_path = os.path.join(sprites_dir, "item_destroy.png")
         if os.path.exists(destroy_path):
             d_sheet = pygame.image.load(destroy_path).convert_alpha()
@@ -307,21 +373,26 @@ class PowerUp:
             self.destroy_start = pygame.time.get_ticks()
 
     def apply_to(self, player, game_state=None) -> None:
-        """Aplica o efeito do item coletado ao jogador (respeitando exclusividade de bombas)."""
+        """Aplica o efeito do item coletado ao jogador respeitando tetos e restrições."""
         self.collected = True
+        rules = getattr(player, "rules", None)
+        if not is_item_allowed_by_rules(self.item_id, rules):
+            return
+
+        stat_cap = rules.stat_cap if rules is not None else 9
         spec = ITEM_CATALOG.get(self.item_id)
 
         if getattr(player, "skull_curse", None) is not None and self.item_id != "skull":
             player.clear_skull_curse()
 
         if self.item_id == "fire_up":
-            player.fire_range = min(player.fire_range + 1, 9)
+            player.fire_range = min(player.fire_range + 1, stat_cap)
         elif self.item_id == "full_fire":
-            player.fire_range = 9
+            player.fire_range = stat_cap
         elif self.item_id == "bomb_up":
-            player.max_bombs = min(player.max_bombs + 1, 9)
+            player.max_bombs = min(player.max_bombs + 1, stat_cap)
         elif self.item_id == "speed_up":
-            player.speed_level = min(player.speed_level + 1, 9)
+            player.speed_level = min(player.speed_level + 1, stat_cap)
         elif self.item_id == "speed_down":
             player.speed_level = max(player.speed_level - 1, 1)
         elif self.item_id == "remote_bomb":

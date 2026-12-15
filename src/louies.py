@@ -215,6 +215,7 @@ class LouieMount:
         moving: bool,
         active_emote: str | None = None,
         dt_ms: int = DEFAULT_DT_MS,
+        speed_level: int = 1,
     ) -> None:
         """Avança o ciclo de quadros do Louie com base em milissegundos reais (dt_ms)."""
         self.active_emote = (
@@ -226,7 +227,7 @@ class LouieMount:
             return
 
         if self.dashing or self.jumping:
-            step_ms = 95.0
+            step_ms = 85.0
         elif self.active_emote == "win":
             step_ms = 190.0
         elif self.active_emote in ("explode", "breakdance"):
@@ -234,7 +235,7 @@ class LouieMount:
         elif self.active_emote == "sleep":
             step_ms = 260.0
         elif moving:
-            step_ms = 140.0
+            step_ms = max(90.0, 135.0 - (speed_level - 1) * 5.0)
         else:
             step_ms = 240.0
 

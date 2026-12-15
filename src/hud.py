@@ -25,15 +25,17 @@ class HUD:
 
     def _format_status_text(self, level, player, time_left_sec: int | None = None) -> str:
         """Formata a linha de texto exibida na barra superior."""
+        rules = getattr(player, "rules", None)
+        stat_max = rules.stat_cap if rules is not None else MAX_STAT_DISPLAY
         heart_tag = " [♥]" if getattr(player, "has_heart", False) else ""
         skull_tag = " [SKULL]" if getattr(player, "skull_curse", None) else ""
         time_tag = f"  |  T:{time_left_sec:03d}" if time_left_sec is not None else ""
         return (
             f"{level.stage_code} | "
             f"LIFE:{player.lives}{heart_tag} | "
-            f"B:{player.max_bombs}/{MAX_STAT_DISPLAY} "
-            f"F:{player.effective_fire_range}/{MAX_STAT_DISPLAY} "
-            f"S:{player.speed_level}/{MAX_STAT_DISPLAY}"
+            f"B:{player.max_bombs}/{stat_max} "
+            f"F:{player.effective_fire_range}/{stat_max} "
+            f"S:{player.speed_level}/{stat_max}"
             f"{skull_tag}{time_tag}"
         )
 
