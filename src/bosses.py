@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import random
 import pygame
 
@@ -10,7 +11,7 @@ from src.difficulty import scale_hp_ceil
 from src.enemy import EnemyProjectile
 from src.settings import TILE_SIZE
 
-PASSIVE_DURATION_FRAMES = 300  # ~5s a 60 FPS no modo passivo
+PASSIVE_DURATION_FRAMES = 420  # ~7s a 60 FPS no modo passivo
 MIN_SHOTS_BEFORE_PASSIVE = 2
 MAX_SHOTS_BEFORE_PASSIVE = 5
 MAX_PROGRESSION_HITS = 3
@@ -24,19 +25,71 @@ BOSS_HITBOX_H = 0.60  # altura da hitbox
 
 
 class BossProjectile(EnemyProjectile):
-    """Projétil do boss que só some depois de atravessar para fora do mapa inteiro."""
+    """Projétil do boss: bolinha vermelha do item2.png, com hitbox do tamanho do sprite."""
+
+    _frames: list[pygame.Surface] = []
+    _loaded: bool = False
+
+    # Recorte da bolinha vermelha no item2.png (quadrado 10x10 com folga de 1px)
+    _SRC_RECT = pygame.Rect(144, 38, 10, 10)
+    _BG_COLOR = (112, 136, 88)  # verde de fundo da sprite sheet
+
+    def __init__(
+        self,
+        x: float,
+        y: float,
+        vx: float,
+        vy: float,
+        radius: int = 8,
+        visual_size: int = 18,
+    ) -> None:
+        super().__init__(x=x, y=y, vx=vx, vy=vy, radius=radius)
+        self.visual_size = visual_size
+        self.anim_tick = 0
+        self._ensure_frames_loaded()
+
+    @classmethod
+    def _ensure_frames_loaded(cls) -> None:
+        if cls._loaded:
+            return
+        cls._loaded = True
+
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        candidates = [
+            os.path.join(here, "assets", "sprites", "item2.png"),
+            os.path.join(here, "assets", "item2.png"),
+            os.path.join(here, "item2.png"),
+        ]
+        path = next((p for p in candidates if os.path.isfile(p)), None)
+        if not path:
+            return
+
+        sheet = pygame.image.load(path).convert_alpha()
+        sub = sheet.subsurface(cls._SRC_RECT).copy()
+
+        # Remove o fundo verde: pixels dessa cor viram transparentes
+        for px in range(sub.get_width()):
+            for py in range(sub.get_height()):
+                r, g, b, _a = sub.get_at((px, py))
+                if (r, g, b) == cls._BG_COLOR:
+                    sub.set_at((px, py), (0, 0, 0, 0))
+
+        cls._frames = [sub]
 
     def update(self, level_grid: list[list[int]]) -> None:
         if not self.active:
             return
+        self.anim_tick += 1
         self.x += self.vx
         self.y += self.vy
+        self.rect.center = (round(self.x), round(self.y))
 
         rows = len(level_grid)
         cols = len(level_grid[0]) if rows else 0
         map_w = cols * TILE_SIZE
         map_h = rows * TILE_SIZE
 
+        # Só desativa quando sai completamente do mapa (ignora paredes/blocos)
         if (
             self.x + self.radius < 0
             or self.x - self.radius > map_w
@@ -44,6 +97,20 @@ class BossProjectile(EnemyProjectile):
             or self.y - self.radius > map_h
         ):
             self.active = False
+
+    def draw(self, surface: pygame.Surface) -> None:
+        if not self.active:
+            return
+
+        if self._frames:
+            frame = self._frames[0]
+            scaled = pygame.transform.scale(frame, (self.visual_size, self.visual_size))
+            dst_rect = scaled.get_rect(center=(round(self.x), round(self.y)))
+            surface.blit(scaled, dst_rect.topleft)
+        else:
+            pygame.draw.circle(
+                surface, (255, 120, 160), (round(self.x), round(self.y)), self.radius
+            )
 
 
 class DragonBoss:
@@ -197,7 +264,8 @@ class DragonBoss:
                         y=float(self.rect.centery),
                         vx=math.cos(ang) * speed,
                         vy=math.sin(ang) * speed,
-                        radius=9,
+                        radius=8,
+                        visual_size=20,
                     )
                 )
 

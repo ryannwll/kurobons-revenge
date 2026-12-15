@@ -29,8 +29,7 @@ BUBBLE_SCALE = 2
 DEFAULT_DT_MS = int(1000 / FPS)
 
 PLAYER_MARGIN = 7
-CORNER_SLIDE_TOLERANCE = 18
-RIDING_CORNER_SLIDE_TOLERANCE = 20
+CORNER_SLIDE_RATIO = 0.65  # ~65% do tile de tolerância para contornar quinas (estilo SNES)
 GLOVE_THROW_TILES = 3
 GLOVE_LUNGE_DURATION_MS = 140
 GLOVE_LUNGE_PX = 5
@@ -118,6 +117,7 @@ class Player:
 
         self.direction: str = "down"
         self.moving: bool = False
+        self._key_order: list[str] = []
         self.idle_ms: int = 0
         self.anim_timer: float = 0.0
         self.anim_index: int = 0
@@ -768,22 +768,60 @@ class Player:
                     return False
         return True
 
-    def _corner_nudge_y(self, step_x: float, level_grid: list[list[int]], bombs: list) -> bool:
-        """Desliza na vertical quando X esbarra na quina, sem travar na diagonal."""
+    def _try_corner_slide(
+        self,
+        horizontal: bool,
+        step: float,
+        level_grid: list[list[int]],
+        bombs: list,
+    ) -> bool:
+        """Corner-rounding estilo Super Bomberman (SNES) / Bomberman '94 (PC Engine).
+
+        Inspeciona todas as faixas sobrepostas pela hitbox e suas vizinhas imediatas.
+        Se alguma faixa adjacente estiver livre à frente dentro da tolerância, desliza
+        perpendicularmente na mesma velocidade do passo até alinhar a entrada do corredor.
+        """
         if self.rules and not self.rules.enable_corner_sliding:
             return False
-        tolerance = RIDING_CORNER_SLIDE_TOLERANCE if self.is_riding else CORNER_SLIDE_TOLERANCE
-        col_ahead = (
-            (self.rect.right + 1) // TILE_SIZE if step_x > 0 else (self.rect.left - 1) // TILE_SIZE
-        )
-        base_row = self.rect.centery // TILE_SIZE
+
+        rows = len(level_grid)
+        cols = len(level_grid[0]) if rows > 0 else 0
+        if rows == 0 or cols == 0:
+            return False
+
+        tolerance = int(TILE_SIZE * CORNER_SLIDE_RATIO)
+        look = max(1, math.ceil(abs(step)))
+
+        if horizontal:
+            ahead = (
+                (self.rect.right - 1 + look) // TILE_SIZE
+                if step > 0
+                else (self.rect.left - look) // TILE_SIZE
+            )
+            if not (0 <= ahead < cols):
+                return False
+            span_min = max(0, (self.rect.top // TILE_SIZE) - 1)
+            span_max = min(rows - 1, ((self.rect.bottom - 1) // TILE_SIZE) + 1)
+            pos = self.y
+        else:
+            ahead = (
+                (self.rect.bottom - 1 + look) // TILE_SIZE
+                if step > 0
+                else (self.rect.top - look) // TILE_SIZE
+            )
+            if not (0 <= ahead < rows):
+                return False
+            span_min = max(0, (self.rect.left // TILE_SIZE) - 1)
+            span_max = min(cols - 1, ((self.rect.right - 1) // TILE_SIZE) + 1)
+            pos = self.x
 
         best_diff: float | None = None
-        for cand_row in (base_row, base_row - 1, base_row + 1):
-            if not self._is_cell_passable(col_ahead, cand_row, level_grid, bombs):
+        for lane in range(span_min, span_max + 1):
+            col, row = (ahead, lane) if horizontal else (lane, ahead)
+            if not self._is_cell_passable(col, row, level_grid, bombs):
                 continue
-            ideal_y = (cand_row * TILE_SIZE) + PLAYER_MARGIN
-            diff = ideal_y - self.y
+            target_pos = lane * TILE_SIZE + PLAYER_MARGIN
+            diff = target_pos - pos
             if 0.0 < abs(diff) <= tolerance:
                 if best_diff is None or abs(diff) < abs(best_diff):
                     best_diff = diff
@@ -791,49 +829,27 @@ class Player:
         if best_diff is None:
             return False
 
-        old_y = self.y
-        min_step = 3.0 if self.is_riding else 2.5
-        nudge = min(max(abs(step_x) * 1.4, min_step), abs(best_diff)) * (1.0 if best_diff > 0 else -1.0)
-        self.y += nudge
-        self.rect.y = round(self.y)
+        amount = min(abs(step), abs(best_diff))
+        nudge = amount if best_diff > 0 else -amount
+
+        if horizontal:
+            old = self.y
+            self.y += nudge
+            self.rect.y = round(self.y)
+        else:
+            old = self.x
+            self.x += nudge
+            self.rect.x = round(self.x)
+
         if not self.check_collision(level_grid, bombs):
             return True
-        self.y = old_y
-        self.rect.y = round(self.y)
-        return False
 
-    def _corner_nudge_x(self, step_y: float, level_grid: list[list[int]], bombs: list) -> bool:
-        """Desliza na horizontal quando Y esbarra na quina, sem travar na diagonal."""
-        if self.rules and not self.rules.enable_corner_sliding:
-            return False
-        tolerance = RIDING_CORNER_SLIDE_TOLERANCE if self.is_riding else CORNER_SLIDE_TOLERANCE
-        row_ahead = (
-            (self.rect.bottom + 1) // TILE_SIZE if step_y > 0 else (self.rect.top - 1) // TILE_SIZE
-        )
-        base_col = self.rect.centerx // TILE_SIZE
-
-        best_diff: float | None = None
-        for cand_col in (base_col, base_col - 1, base_col + 1):
-            if not self._is_cell_passable(cand_col, row_ahead, level_grid, bombs):
-                continue
-            ideal_x = (cand_col * TILE_SIZE) + PLAYER_MARGIN
-            diff = ideal_x - self.x
-            if 0.0 < abs(diff) <= tolerance:
-                if best_diff is None or abs(diff) < abs(best_diff):
-                    best_diff = diff
-
-        if best_diff is None:
-            return False
-
-        old_x = self.x
-        min_step = 3.0 if self.is_riding else 2.5
-        nudge = min(max(abs(step_y) * 1.4, min_step), abs(best_diff)) * (1.0 if best_diff > 0 else -1.0)
-        self.x += nudge
-        self.rect.x = round(self.x)
-        if not self.check_collision(level_grid, bombs):
-            return True
-        self.x = old_x
-        self.rect.x = round(self.x)
+        if horizontal:
+            self.y = old
+            self.rect.y = round(self.y)
+        else:
+            self.x = old
+            self.rect.x = round(self.x)
         return False
 
     def _try_kick_bomb(self, dx: float, dy: float, bombs: list) -> None:
@@ -857,9 +873,8 @@ class Player:
         step_x: float,
         level_grid: list[list[int]],
         bombs: list,
-        allow_nudge: bool = True,
     ) -> bool:
-        """Aplica um sub-passo horizontal e tenta deslizar na quina se bloquear."""
+        """Aplica um sub-passo horizontal com chute de bomba ou corner-rounding."""
         if step_x == 0:
             return True
         old_x = self.x
@@ -872,13 +887,14 @@ class Player:
         self.x = old_x
         self.rect.x = round(self.x)
 
-        if allow_nudge and self._corner_nudge_y(step_x, level_grid, bombs):
+        if self._try_corner_slide(True, step_x, level_grid, bombs):
+            # Se o deslize já liberou a quina neste sub-passo, avança também em X
             self.x += step_x
             self.rect.x = round(self.x)
-            if not self.check_collision(level_grid, bombs):
-                return True
-            self.x = old_x
-            self.rect.x = round(self.x)
+            if self.check_collision(level_grid, bombs):
+                self.x = old_x
+                self.rect.x = round(self.x)
+            return True
         return False
 
     def _step_y(
@@ -886,9 +902,8 @@ class Player:
         step_y: float,
         level_grid: list[list[int]],
         bombs: list,
-        allow_nudge: bool = True,
     ) -> bool:
-        """Aplica um sub-passo vertical e tenta deslizar na quina se bloquear."""
+        """Aplica um sub-passo vertical com chute de bomba ou corner-rounding."""
         if step_y == 0:
             return True
         old_y = self.y
@@ -901,45 +916,73 @@ class Player:
         self.y = old_y
         self.rect.y = round(self.y)
 
-        if allow_nudge and self._corner_nudge_x(step_y, level_grid, bombs):
+        if self._try_corner_slide(False, step_y, level_grid, bombs):
             self.y += step_y
             self.rect.y = round(self.y)
-            if not self.check_collision(level_grid, bombs):
-                return True
-            self.y = old_y
-            self.rect.y = round(self.y)
+            if self.check_collision(level_grid, bombs):
+                self.y = old_y
+                self.rect.y = round(self.y)
+            return True
         return False
 
-    def move(self, dx: float, dy: float, level_grid: list[list[int]], bombs: list) -> None:
-        """Desloca o jogador em sub-passos mantendo curvas e diagonais livres de travamentos."""
-        if self.is_busy:
+    def move(
+        self,
+        dx: float,
+        dy: float,
+        level_grid: list[list[int]],
+        bombs: list,
+        prefer: str | None = None,
+    ) -> None:
+        """Move o jogador no estilo 4-way com prioridade dinâmica de curva (SNES/PCE)."""
+        if self.is_busy or (dx == 0 and dy == 0):
             return
 
-        max_delta = max(abs(dx), abs(dy))
-        if max_delta == 0:
+        if dx != 0 and dy != 0:
+            if prefer not in ("x", "y"):
+                prefer = "x" if self.direction in ("up", "down") else "y"
+            axes = ("x", "y") if prefer == "x" else ("y", "x")
+            for idx, axis in enumerate(axes):
+                if axis == "x":
+                    progressed = self._move_axis(True, dx, level_grid, bombs)
+                    facing = "left" if dx < 0 else "right"
+                else:
+                    progressed = self._move_axis(False, dy, level_grid, bombs)
+                    facing = "up" if dy < 0 else "down"
+                if progressed:
+                    self.direction = facing
+                    return
+                if idx == 0:
+                    # Mantém o olhar na direção recém-apertada caso ambos os eixos estejam bloqueados
+                    self.direction = facing
             return
 
-        is_diagonal = dx != 0 and dy != 0
-        substeps = max(1, math.ceil(max_delta / 2.0))
-        step_x = dx / substeps
-        step_y = dy / substeps
+        if dx != 0:
+            self._move_axis(True, dx, level_grid, bombs)
+        else:
+            self._move_axis(False, dy, level_grid, bombs)
+
+    def _move_axis(
+        self,
+        horizontal: bool,
+        delta: float,
+        level_grid: list[list[int]],
+        bombs: list,
+    ) -> bool:
+        """Executa `delta` px em sub-passos de até 1px para precisão absoluta nas esquinas."""
+        substeps = max(1, math.ceil(abs(delta)))
+        step = delta / substeps
+        progressed = False
 
         for _ in range(substeps):
-            if is_diagonal:
-                # Em movimento diagonal, evita que um nudge cancele o outro eixo
-                moved_x = self._step_x(step_x, level_grid, bombs, allow_nudge=False)
-                moved_y = self._step_y(step_y, level_grid, bombs, allow_nudge=False)
-                if not moved_x and step_x != 0:
-                    self._step_x(step_x, level_grid, bombs, allow_nudge=True)
-                if not moved_y and step_y != 0:
-                    self._step_y(step_y, level_grid, bombs, allow_nudge=True)
+            before = (self.x, self.y)
+            if horizontal:
+                self._step_x(step, level_grid, bombs)
             else:
-                if self.direction in ("up", "down"):
-                    self._step_y(step_y, level_grid, bombs, allow_nudge=True)
-                    self._step_x(step_x, level_grid, bombs, allow_nudge=True)
-                else:
-                    self._step_x(step_x, level_grid, bombs, allow_nudge=True)
-                    self._step_y(step_y, level_grid, bombs, allow_nudge=True)
+                self._step_y(step, level_grid, bombs)
+            if (self.x, self.y) != before:
+                progressed = True
+
+        return progressed
 
     def update_bomb_solidity(self, bombs: list) -> None:
         """Torna sólidas as bombas plantadas assim que o jogador sai de cima delas."""
@@ -1080,6 +1123,13 @@ class Player:
         left = keys[pygame.K_LEFT] or keys[pygame.K_a]
         right = keys[pygame.K_RIGHT] or keys[pygame.K_d]
 
+        held_now = {"left": left, "right": right, "up": up, "down": down}
+        for key_name, is_held in held_now.items():
+            if is_held and key_name not in self._key_order:
+                self._key_order.append(key_name)
+            elif not is_held and key_name in self._key_order:
+                self._key_order.remove(key_name)
+
         if shift_held and self._can_emote():
             self.moving = False
             self.idle_ms = 0
@@ -1120,16 +1170,20 @@ class Player:
         if down:
             dy += self.speed
 
+        prefer: str | None = None
         if dx != 0 and dy != 0:
-            # Mantém velocidade constante na diagonal sem perder direção atual
-            scale = 1.0 / math.sqrt(2.0)
-            dx *= scale
-            dy *= scale
-            if self.direction not in (
-                "left" if dx < 0 else "right",
-                "up" if dy < 0 else "down",
-            ):
+            for key_name in reversed(self._key_order):
+                if key_name in ("left", "right") and dx != 0:
+                    prefer = "x"
+                    break
+                if key_name in ("up", "down") and dy != 0:
+                    prefer = "y"
+                    break
+            if prefer == "x":
                 self.direction = "left" if dx < 0 else "right"
+            else:
+                prefer = "y"
+                self.direction = "up" if dy < 0 else "down"
         elif dx < 0:
             self.direction = "left"
         elif dx > 0:
@@ -1142,7 +1196,7 @@ class Player:
         if dx != 0 or dy != 0:
             self.moving = True
             self.idle_ms = 0
-            self.move(dx, dy, level_grid, bombs)
+            self.move(dx, dy, level_grid, bombs, prefer=prefer)
             if not self.is_riding:
                 walk_step_ms = max(
                     WALK_MIN_STEP_MS,
@@ -1223,9 +1277,9 @@ class Player:
 
         if facing == "down":
             surface.blit(rider_sprite, rider_rect)
-            self.louie.draw(surface, self.rect, facing, self.moving, alpha=flash_alpha)
+            self.louie.draw(surface, self.rect, self.direction, self.moving, alpha=flash_alpha)
         else:
-            self.louie.draw(surface, self.rect, facing, self.moving, alpha=flash_alpha)
+            self.louie.draw(surface, self.rect, self.direction, self.moving, alpha=flash_alpha)
             surface.blit(rider_sprite, rider_rect)
 
         if emote == "sleep":

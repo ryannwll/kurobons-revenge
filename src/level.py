@@ -18,6 +18,7 @@ from src.stages import StageDefinition, WORLD_1_STAGES
 
 SRC_TILE_SIZE = 16
 BREAK_ANIM_DURATION = 260
+EXIT_ANIM_INTERVAL_MS = 220
 
 
 class Level:
@@ -58,7 +59,9 @@ class Level:
         self.soft_block_tile: pygame.Surface | None = None
         self.sudden_death_tile: pygame.Surface | None = None
         self.break_frames: list[pygame.Surface] = []
+        self.exit_frames: list[pygame.Surface] = []
         self._load_tileset()
+        self._load_exit_sprite()
 
     def _load_fixed_stage(self, stage: StageDefinition) -> None:
         """Constrói a matriz da arena a partir de uma StageDefinition fixa."""
@@ -138,6 +141,41 @@ class Level:
         enemy_total = min(2 + (level_num // 2), 8)
         random.shuffle(floor_candidates)
         self.enemy_spawns = floor_candidates[:enemy_total]
+
+    def _load_exit_sprite(self) -> None:
+        """Carrega exit.png e cria 2 estados visíveis (aceso/apagado) ocupando o tile inteiro."""
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        exit_path = os.path.join(base_dir, "assets", "sprites", "exit.png")
+        if not os.path.isfile(exit_path):
+            return
+
+        sheet = pygame.image.load(exit_path).convert_alpha()
+        w, h = sheet.get_size()
+        if w <= 0 or h <= 0:
+            return
+
+        has_two_frames = w >= h * 1.8
+        frame_count = 2 if has_two_frames else 1
+        frame_w = w // frame_count
+
+        frames: list[pygame.Surface] = []
+        for i in range(frame_count):
+            sub = sheet.subsurface(pygame.Rect(i * frame_w, 0, frame_w, h)).copy()
+            bbox = sub.get_bounding_rect()
+            if bbox.width >= max(4, frame_w // 3) and bbox.height >= max(4, h // 3):
+                scaled = pygame.transform.scale(sub, (TILE_SIZE, TILE_SIZE))
+                frames.append(scaled)
+
+        if not frames:
+            return
+
+        if len(frames) >= 2:
+            self.exit_frames = [frames[0], frames[1]]
+        else:
+            bright = frames[0]
+            dimmed = bright.copy()
+            dimmed.fill((130, 130, 130, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            self.exit_frames = [bright, dimmed]
 
     def _load_tileset(self) -> None:
         """Carrega os tiles 16x16 da spritesheet do cenário e escala para TILE_SIZE."""
@@ -233,7 +271,11 @@ class Level:
                     pygame.draw.rect(surface, FLOOR_COLOR, rect)
 
                 if self.exit_revealed and self.exit_pos is not None and (c, r) == self.exit_pos:
-                    pygame.draw.rect(surface, EXIT_COLOR, rect.inflate(-12, -12))
+                    if self.exit_frames:
+                        exit_idx = (now // EXIT_ANIM_INTERVAL_MS) % len(self.exit_frames)
+                        surface.blit(self.exit_frames[exit_idx], rect)
+                    else:
+                        pygame.draw.rect(surface, EXIT_COLOR, rect.inflate(-12, -12))
 
                 if tile == TILE_HARD_WALL:
                     is_border = r == 0 or r == self.rows - 1 or c == 0 or c == self.cols - 1

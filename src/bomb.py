@@ -340,14 +340,14 @@ class Bomb:
 
         self.col = col
         self.row = row
-        self.power_bomb = power_bomb
+        self.power_bomb = power_bomb 
         # P-Bomb sai sempre no alcance máximo, enquanto as demais respeitam o fire_range atual
         self.fire_range = max(fire_range, MAX_P_BOMB_RANGE) if power_bomb else fire_range
 
         # Garante exclusividade mútua entre Bomba Perfurante e Bomba Relógio
-        self.piercing = piercing
-        self.remote = remote and not piercing
-        self.jelly = jelly
+        self.piercing = piercing and not power_bomb
+        self.remote = remote and not piercing and not power_bomb
+        self.jelly = jelly and not (self.power_bomb or self.piercing or self.remote)
         self.rules = rules
 
         self.rect = pygame.Rect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE)
@@ -439,14 +439,10 @@ class Bomb:
             self.row = self.rect.centery // TILE_SIZE
             self.rect.topleft = (self.col * TILE_SIZE, self.row * TILE_SIZE)
             if self.jelly:
-                # Jelly Bomb rebate em direção aleatória ao bater em obstáculo
-                valid_dirs = [
-                    (ndx, ndy)
-                    for ndx, ndy in DIRS.values()
-                    if (ndx, ndy) != (dx, dy)
-                    and level.is_walkable(self.col + ndx, self.row + ndy)
-                ]
-                self.kick_dir = random.choice(valid_dirs) if valid_dirs else (-dx, -dy)
+                # Jelly Bomb rebate invertendo o sentido (vai e volta) se o caminho oposto estiver livre
+                rev_dx, rev_dy = -dx, -dy
+                if level.is_walkable(self.col + rev_dx, self.row + rev_dy):
+                    self.kick_dir = (rev_dx, rev_dy)
             else:
                 self.kick_dir = (0, 0)
         else:
@@ -477,7 +473,7 @@ class Bomb:
         elif dy > 0:
             steps = dest_row - self.row if dest_row > self.row else dest_row + 13 - self.row
         elif dy < 0:
-            steps = self.row - dest_row if dest_row < self.row else self.row + 13 - self.row
+            steps = self.row - dest_row if dest_row < self.row else self.row + 13 - dest_row
         else:
             steps = 3
 
@@ -701,15 +697,22 @@ class Bomb:
                         break
                     continue
 
-                for other in bombs:
-                    if (
-                        other is not self
+                # Outra bomba no caminho: ela explode e BARRA o fogo desta direção.
+                # O tile dela não entra aqui, pois o centro da explosão dela já o cobre.
+                blocking_bomb = next(
+                    (
+                        other
+                        for other in bombs
+                        if other is not self
                         and not other.exploding
                         and not other.in_flight
-                        and other.col == tc
-                        and other.row == tr
-                    ):
-                        other.detonate(level, bombs, powerups)
+                        and (other.col, other.row) == (tc, tr)
+                    ),
+                    None,
+                )
+                if blocking_bomb is not None:
+                    blocking_bomb.detonate(level, bombs, powerups)
+                    break
 
                 is_tip = step == self.fire_range
                 cell_rect = pygame.Rect(tc * TILE_SIZE, tr * TILE_SIZE, TILE_SIZE, TILE_SIZE)

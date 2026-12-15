@@ -14,18 +14,18 @@ class GameRules:
     """Conjunto imutável de regras que governam itens, boosts, tempo e derrota."""
 
     name: str
-    allow_basic_powerups: bool = True         # False em Hyper Hard+ e Nightmare
-    allow_any_items: bool = True              # False em Nightmare (0 itens)
-    allow_pets: bool = True                   # False em Nightmare e OG MODE+
+    allow_basic_powerups: bool = True         # False em Hyper Hard+, Nightmare e True Nightmare
+    allow_any_items: bool = True              # False em Nightmare e True Nightmare (0 itens)
+    allow_pets: bool = True                   # False em Nightmare, True Nightmare e OG MODE+
     stat_cap: int = 9                         # 4 em Hyper Hard; 9 nos demais
-    ban_full_fire: bool = False               # True em Hyper Hard e Hyper Hard+
+    ban_full_fire: bool = False               # True em Hyper Hard, Hyper Hard+, Nightmare e True Nightmare
     og_tier: str = "none"                     # "none", "og" ou "og_plus"
     reset_run_on_death: bool = False          # True em Hyper Hard+ (1 vida = game over)
     enable_corner_sliding: bool = True        # Sempre True para manter a movimentação fluida
-    has_stage_timer: bool = False             # True a partir de Hard
-    enemy_speed_multiplier: float = 1.0       # 1.10 em Hard, Hyper Hard e Hyper Hard+
-    projectile_speed_multiplier: float = 1.0  # 1.10 em Hard, Hyper Hard e Hyper Hard+
-    enemy_hp_multiplier: float = 1.0          # 1.50 (ceil) em Hard, Hyper Hard e Hyper Hard+
+    has_stage_timer: bool = False             # True a partir de Hard e em True Nightmare
+    enemy_speed_multiplier: float = 1.0       # 1.10 em Hard, Hyper Hard, Hyper Hard+ e True Nightmare
+    projectile_speed_multiplier: float = 1.0  # 1.10 em Hard, Hyper Hard, Hyper Hard+ e True Nightmare
+    enemy_hp_multiplier: float = 1.0          # 1.50 (ceil) em Hard, Hyper Hard, Hyper Hard+ e True Nightmare
     powerup_drop_chance: float = 0.35
 
 
@@ -100,6 +100,21 @@ DIFFICULTY_PRESETS: dict[str, GameRules] = {
         enemy_speed_multiplier=1.0,
         projectile_speed_multiplier=1.0,
         enemy_hp_multiplier=1.0,
+        powerup_drop_chance=0.0,
+    ),
+    "true_nightmare": GameRules(
+        name="TRUE NIGHTMARE",
+        allow_basic_powerups=False,
+        allow_any_items=False,
+        allow_pets=False,
+        stat_cap=9,
+        ban_full_fire=True,
+        reset_run_on_death=False,
+        enable_corner_sliding=True,
+        has_stage_timer=True,
+        enemy_speed_multiplier=1.10,
+        projectile_speed_multiplier=1.10,
+        enemy_hp_multiplier=1.50,
         powerup_drop_chance=0.0,
     ),
 }

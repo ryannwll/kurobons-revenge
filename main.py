@@ -7,10 +7,11 @@ import pygame
 from src.bomb import Bomb
 from src.bosses import BOSS_SPRITE_SIZE, DragonBoss
 from src.difficulty import DIFFICULTY_PRESETS, GameRules, apply_og_mode
-from src.enemy import Enemy, EnemyProjectile
+from src.enemy import Enemy, EnemyProjectile, build_stage_enemies
 from src.hud import HUD
 from src.level import Level
 from src.louies import get_next_louie_variant
+from src.pause import PauseOverlay
 from src.player import Player
 from src.powerup import ITEM_CATALOG, PowerUp
 from src.settings import (
@@ -32,7 +33,14 @@ from src.stages import WORLD_1_STAGES
 
 STAGE_TIME_LIMIT_SEC = 180
 DOUBLE_TAP_WINDOW_MS = 450
-DIFFICULTY_KEYS = ["normal", "hard", "hyper_hard", "hyper_hard_plus", "nightmare"]
+DIFFICULTY_KEYS = [
+    "normal",
+    "hard",
+    "hyper_hard",
+    "hyper_hard_plus",
+    "nightmare",
+    "true_nightmare",
+]
 OG_OPTIONS = ["OFF", "OG MODE", "OG MODE+"]
 MODE_OPTIONS = ["CAMPAIGN", "ENDLESS", "ITEM TEST"]
 
@@ -46,7 +54,6 @@ DIR_VECTORS: dict[str, tuple[int, int]] = {
 
 def _load_boss_sprite_frames(target_size: int) -> tuple[list[pygame.Surface], list[pygame.Surface]]:
     """Carrega os 3 quadros de boss_dragon.png e cria a versão passiva/vulnerável."""
-    # main.py fica na raiz do projeto, então a base é a pasta dele mesmo.
     base_dir = os.path.dirname(os.path.abspath(__file__))
     candidates = [
         os.path.join(base_dir, "assets", "sprites", "boss", "boss_dragon.png"),
@@ -64,7 +71,6 @@ def _load_boss_sprite_frames(target_size: int) -> tuple[list[pygame.Surface], li
     if w <= 0 or h <= 0:
         return [], []
 
-    # boss_dragon.png contém 3 quadros horizontais do dragão
     frame_count = 3 if w >= h * 2 else 1
     frame_w = w // frame_count
     active_frames: list[pygame.Surface] = []
@@ -80,7 +86,6 @@ def _load_boss_sprite_frames(target_size: int) -> tuple[list[pygame.Surface], li
         tinted.fill((150, 175, 210, 255), special_flags=pygame.BLEND_RGBA_MULT)
         passive_frames.append(tinted)
 
-    # Ordem de bater asas: aberta -> meio -> fechada -> meio (animação suave)
     if frame_count == 3:
         order = (0, 1, 2, 1)
         active_frames = [active_frames[i] for i in order]
@@ -208,17 +213,15 @@ def _build_level_and_enemies(
         if boss_passive_frames:
             session.boss.passive_frames = boss_passive_frames
     else:
-        for col, row in level.enemy_spawns:
-            enemies.append(
-                Enemy(
-                    col,
-                    row,
-                    speed=ENEMY_SPEED,
-                    speed_mult=session.rules.enemy_speed_multiplier,
-                    proj_speed_mult=session.rules.projectile_speed_multiplier,
-                    hp_mult=session.rules.enemy_hp_multiplier,
-                )
-            )
+        stage_num = session.endless_level if session.endless else (session.stage_index + 1)
+        enemies = build_stage_enemies(
+            stage_number=stage_num,
+            spawn_cells=level.enemy_spawns,
+            speed=ENEMY_SPEED,
+            speed_mult=session.rules.enemy_speed_multiplier,
+            proj_speed_mult=session.rules.projectile_speed_multiplier,
+            hp_mult=session.rules.enemy_hp_multiplier,
+        )
 
     session.stage_start_ms = pygame.time.get_ticks()
     session.time_stop_until = 0
@@ -388,7 +391,7 @@ def _run_title_menu(
             screen.blit(surf, surf.get_rect(center=(WIDTH // 2, 160 + i * 48)))
 
         hint_surf = hint_font.render(
-            "SETAS: Navegar/Alterar  |  Z/ENTER: Confirmar  |  ESC no jogo: Menu",
+            "SETAS: Navegar/Alterar  |  Z/ENTER: Confirmar  |  P: Pause  |  ESC: Menu",
             True,
             (150, 150, 165),
         )
@@ -412,6 +415,7 @@ def main() -> None:
 
     game_surface = pygame.Surface((WIDTH, GAME_HEIGHT))
     hud = HUD()
+    pause_overlay = PauseOverlay(scale=2)
 
     while True:
         choice = _run_title_menu(screen, clock)
@@ -420,6 +424,7 @@ def main() -> None:
 
         rules, selected_mode, start_stage, selected_skin = choice
         session = GameSession(rules=rules, mode=selected_mode, start_stage=start_stage)
+        pause_overlay.resume()
 
         level, enemies, initial_powerups = _build_level_and_enemies(
             session,
@@ -439,15 +444,21 @@ def main() -> None:
             now = pygame.time.get_ticks()
             dt_ms = max(0, now - prev_ms)
             prev_ms = now
+
+            if pause_overlay.paused:
+                session.stage_start_ms += dt_ms
+                if session.time_stop_until > now:
+                    session.time_stop_until += dt_ms
+
             time_stopped = now < session.time_stop_until
 
             time_left_sec: int | None = None
             if rules.has_stage_timer and not session.item_test:
-                if time_stopped:
+                if time_stopped and not pause_overlay.paused:
                     session.stage_start_ms += dt_ms
                 elapsed_sec = (now - session.stage_start_ms) // 1000
                 time_left_sec = max(0, STAGE_TIME_LIMIT_SEC - elapsed_sec)
-                if time_left_sec == 0 and not player.is_busy:
+                if not pause_overlay.paused and time_left_sec == 0 and not player.is_busy:
                     player.take_damage()
 
             for event in pygame.event.get():
@@ -455,9 +466,22 @@ def main() -> None:
                     pygame.quit()
                     sys.exit()
                 elif event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_ESCAPE:
+                    if event.key in (pygame.K_p, pygame.K_RETURN, pygame.K_PAUSE):
+                        if player.alive and not player.victory_finished:
+                            pause_overlay.toggle()
+                    elif event.key == pygame.K_ESCAPE:
+                        pause_overlay.resume()
                         in_match = False
+                    elif event.key == pygame.K_f:
+                        is_fullscreen = not is_fullscreen
+                        display_flags = (
+                            pygame.FULLSCREEN | pygame.SCALED
+                            if is_fullscreen
+                            else pygame.RESIZABLE | pygame.SCALED
+                        )
+                        screen = pygame.display.set_mode((WIDTH, HEIGHT), display_flags)
                     elif event.key == pygame.K_r:
+                        pause_overlay.resume()
                         session.stage_index = start_stage
                         session.endless_level = start_stage + 1
                         level, enemies = _load_stage_into(
@@ -471,176 +495,159 @@ def main() -> None:
                         )
                         last_bomb_tap_ms = 0
                         last_bomb_cell = None
-                    elif event.key == pygame.K_f:
-                        is_fullscreen = not is_fullscreen
-                        display_flags = (
-                            pygame.FULLSCREEN | pygame.SCALED
-                            if is_fullscreen
-                            else pygame.RESIZABLE | pygame.SCALED
-                        )
-                        screen = pygame.display.set_mode((WIDTH, HEIGHT), display_flags)
-                    elif event.key == pygame.K_z and not player.is_busy:
-                        if not player.try_power_glove_action(bombs, level):
-                            col = player.rect.centerx // TILE_SIZE
-                            row = player.rect.centery // TILE_SIZE
-                            active_bombs = sum(1 for b in bombs if not b.exploding)
-                            bomb_here = any(
-                                not b.exploding
-                                and not getattr(b, "in_flight", False)
-                                and (b.col, b.row) == (col, row)
-                                for b in bombs
+                    elif not pause_overlay.paused:
+                        if event.key == pygame.K_z and not player.is_busy:
+                            if not player.try_power_glove_action(bombs, level):
+                                col = player.rect.centerx // TILE_SIZE
+                                row = player.rect.centery // TILE_SIZE
+                                active_bombs = sum(1 for b in bombs if not b.exploding)
+                                bomb_here = any(
+                                    not b.exploding
+                                    and not getattr(b, "in_flight", False)
+                                    and (b.col, b.row) == (col, row)
+                                    for b in bombs
+                                )
+
+                                if (
+                                    player.has_line_bomb
+                                    and bomb_here
+                                    and last_bomb_cell == (col, row)
+                                    and (now - last_bomb_tap_ms) <= DOUBLE_TAP_WINDOW_MS
+                                ):
+                                    vx, vy = DIR_VECTORS.get(player.direction, (0, 1))
+                                    _spawn_line_bombs(
+                                        player, level, bombs, rules, col + vx, row + vy
+                                    )
+                                    last_bomb_tap_ms = 0
+                                elif active_bombs < player.max_bombs and not bomb_here:
+                                    bomb = player.create_bomb(col, row, bombs)
+                                    bomb.rules = rules
+                                    bombs.append(bomb)
+                                    player.idle_ms = 0
+                                    last_bomb_tap_ms = now
+                                    last_bomb_cell = (col, row)
+                        elif event.key == pygame.K_x and not player.is_busy and player.has_remote:
+                            for bomb in bombs:
+                                if (
+                                    bomb.remote
+                                    and not bomb.exploding
+                                    and not getattr(bomb, "in_flight", False)
+                                ):
+                                    bomb.detonate(level, bombs, powerups)
+                                    break
+                        elif (
+                            event.key == pygame.K_c
+                            and player.louie is not None
+                            and not player.is_busy
+                        ):
+                            action = player.louie.trigger_ability(
+                                player.direction,
+                                player=player,
+                                level_grid=level.grid,
+                                bombs=bombs,
+                                level=level,
                             )
-
-                            if (
-                                player.has_line_bomb
-                                and bomb_here
-                                and last_bomb_cell == (col, row)
-                                and (now - last_bomb_tap_ms) <= DOUBLE_TAP_WINDOW_MS
-                            ):
-                                vx, vy = DIR_VECTORS.get(player.direction, (0, 1))
-                                _spawn_line_bombs(player, level, bombs, rules, col + vx, row + vy)
-                                last_bomb_tap_ms = 0
-                            elif active_bombs < player.max_bombs and not bomb_here:
-                                bomb = player.create_bomb(col, row, bombs)
-                                bomb.rules = rules
-                                bombs.append(bomb)
-                                player.idle_ms = 0
-                                last_bomb_tap_ms = now
-                                last_bomb_cell = (col, row)
-                    elif event.key == pygame.K_x and not player.is_busy and player.has_remote:
-                        for bomb in bombs:
-                            if (
-                                bomb.remote
-                                and not bomb.exploding
-                                and not getattr(bomb, "in_flight", False)
-                            ):
-                                bomb.detonate(level, bombs, powerups)
-                                break
-                    elif event.key == pygame.K_c and player.louie is not None and not player.is_busy:
-                        action = player.louie.trigger_ability(
-                            player.direction,
-                            player=player,
-                            level_grid=level.grid,
-                            bombs=bombs,
-                            level=level,
-                        )
-                        if action == "line_bomb":
-                            col = player.rect.centerx // TILE_SIZE
-                            row = player.rect.centery // TILE_SIZE
-                            _spawn_line_bombs(player, level, bombs, rules, col, row)
-                    elif event.key == pygame.K_v and not player.is_busy:
-                        player.try_boxing_glove_action(bombs, level)
-                    elif event.key == pygame.K_l and not player.is_busy and rules.allow_pets:
-                        current_variant = player.louie.variant if player.louie is not None else None
-                        player.mount_louie(get_next_louie_variant(current_variant))
-                    elif event.key == pygame.K_k and player.louie is not None and not player.is_busy:
-                        player.dismount_louie()
+                            if action == "line_bomb":
+                                col = player.rect.centerx // TILE_SIZE
+                                row = player.rect.centery // TILE_SIZE
+                                _spawn_line_bombs(player, level, bombs, rules, col, row)
+                        elif event.key == pygame.K_v and not player.is_busy:
+                            player.try_boxing_glove_action(bombs, level)
+                        elif event.key == pygame.K_l and not player.is_busy and rules.allow_pets:
+                            current_variant = (
+                                player.louie.variant if player.louie is not None else None
+                            )
+                            player.mount_louie(get_next_louie_variant(current_variant))
+                        elif (
+                            event.key == pygame.K_k
+                            and player.louie is not None
+                            and not player.is_busy
+                        ):
+                            player.dismount_louie()
 
             if not in_match:
                 break
 
-            level.update()
-            player.handle_input(level.grid, bombs, dt_ms=dt_ms, level=level)
-            player.update(dt_ms=dt_ms)
+            if pause_overlay.paused:
+                pause_overlay.update()
+            else:
+                level.update()
+                player.handle_input(level.grid, bombs, dt_ms=dt_ms, level=level)
+                player.update(dt_ms=dt_ms)
 
-            if (
-                player.skull_curse == "auto_bomb"
-                and not player.is_busy
-                and sum(1 for b in bombs if not b.exploding) < player.max_bombs
-            ):
-                col = player.rect.centerx // TILE_SIZE
-                row = player.rect.centery // TILE_SIZE
-                if not any(
-                    not b.exploding
-                    and not getattr(b, "in_flight", False)
-                    and (b.col, b.row) == (col, row)
-                    for b in bombs
-                ):
-                    bomb = player.create_bomb(col, row, bombs)
-                    bomb.rules = rules
-                    bombs.append(bomb)
-
-            for bomb in bombs:
-                bomb.update(level, bombs, powerups, enemies, dt_ms=dt_ms)
-            player.update_bomb_solidity(bombs)
-
-            if not player.is_busy:
-                for powerup in powerups[:]:
-                    if not powerup.destroyed and powerup.rect.collidepoint(player.rect.center):
-                        powerup.apply_to(player, session)
-                        powerups.remove(powerup)
-
-            player.check_explosion_collision(bombs)
-
-            for enemy in enemies:
-                if not time_stopped:
-                    enemy.update(level.grid, bombs)
-                enemy.check_explosion_collision(bombs)
-                if enemy.alive and not player.is_busy and player.rect.colliderect(enemy.rect):
-                    player.take_damage()
-
-            enemies = [e for e in enemies if e.alive]
-
-            if session.boss is not None and session.boss.alive:
-                if not time_stopped:
-                    session.boss.update(
-                        _get_arena_rect(level),
-                        player=player,
-                        projectiles=session.enemy_projectiles,
-                    )
-                session.boss.check_explosion_collision(bombs)
                 if (
-                    session.boss.alive
+                    player.skull_curse == "auto_bomb"
                     and not player.is_busy
-                    and player.rect.colliderect(session.boss.rect)
+                    and sum(1 for b in bombs if not b.exploding) < player.max_bombs
                 ):
-                    player.take_damage()
+                    col = player.rect.centerx // TILE_SIZE
+                    row = player.rect.centery // TILE_SIZE
+                    if not any(
+                        not b.exploding
+                        and not getattr(b, "in_flight", False)
+                        and (b.col, b.row) == (col, row)
+                        for b in bombs
+                    ):
+                        bomb = player.create_bomb(col, row, bombs)
+                        bomb.rules = rules
+                        bombs.append(bomb)
 
-            for proj in session.enemy_projectiles:
-                if not proj.active:
-                    continue
-                if not time_stopped:
-                    proj.update(level.grid)
-                if proj.active and not player.is_busy and player.rect.colliderect(proj.rect):
-                    player.take_damage()
-                    proj.active = False
+                for bomb in bombs:
+                    bomb.update(level, bombs, powerups, enemies, dt_ms=dt_ms)
+                player.update_bomb_solidity(bombs)
 
-            session.enemy_projectiles = [p for p in session.enemy_projectiles if p.active]
+                if not player.is_busy:
+                    for powerup in powerups[:]:
+                        if not powerup.destroyed and powerup.rect.collidepoint(player.rect.center):
+                            powerup.apply_to(player, session)
+                            powerups.remove(powerup)
 
-            if not player.alive:
-                if rules.reset_run_on_death or player.lives <= 0:
-                    in_match = False
-                else:
-                    level, enemies = _load_stage_into(
-                        session,
-                        player,
-                        bombs,
-                        powerups,
-                        full_game_over=False,
-                        boss_frames=boss_frames,
-                        boss_passive_frames=boss_passive_frames,
-                    )
-                    last_bomb_tap_ms = 0
-                    last_bomb_cell = None
+                player.check_explosion_collision(bombs)
 
-            if in_match:
-                if player.victory_finished:
-                    if session.item_test:
-                        level, enemies = _load_stage_into(
-                            session,
-                            player,
+                for enemy in enemies:
+                    if not time_stopped:
+                        enemy.update(
+                            level.grid,
                             bombs,
-                            powerups,
-                            full_game_over=False,
-                            boss_frames=boss_frames,
-                            boss_passive_frames=boss_passive_frames,
+                            player=player,
+                            projectiles=session.enemy_projectiles,
                         )
-                        last_bomb_tap_ms = 0
-                        last_bomb_cell = None
-                    elif level.is_boss or level.stage_code == "1-6":
+                    enemy.check_explosion_collision(bombs)
+                    if enemy.alive and not player.is_busy and player.rect.colliderect(enemy.rect):
+                        player.take_damage()
+
+                enemies = [e for e in enemies if e.alive]
+
+                if session.boss is not None and session.boss.alive:
+                    if not time_stopped:
+                        session.boss.update(
+                            _get_arena_rect(level),
+                            player=player,
+                            projectiles=session.enemy_projectiles,
+                        )
+                    session.boss.check_explosion_collision(bombs)
+                    if (
+                        session.boss.alive
+                        and not player.is_busy
+                        and player.rect.colliderect(session.boss.rect)
+                    ):
+                        player.take_damage()
+
+                for proj in session.enemy_projectiles:
+                    if not proj.active:
+                        continue
+                    if not time_stopped:
+                        proj.update(level.grid)
+                    if proj.active and not player.is_busy and player.rect.colliderect(proj.rect):
+                        player.take_damage()
+                        proj.active = False
+
+                session.enemy_projectiles = [p for p in session.enemy_projectiles if p.active]
+
+                if not player.alive:
+                    if rules.reset_run_on_death or player.lives <= 0:
                         in_match = False
-                    elif session.endless:
-                        session.endless_level += 1
+                    else:
                         level, enemies = _load_stage_into(
                             session,
                             player,
@@ -652,35 +659,65 @@ def main() -> None:
                         )
                         last_bomb_tap_ms = 0
                         last_bomb_cell = None
-                    else:
-                        session.stage_index = (session.stage_index + 1) % len(WORLD_1_STAGES)
-                        level, enemies = _load_stage_into(
-                            session,
-                            player,
-                            bombs,
-                            powerups,
-                            full_game_over=False,
-                            boss_frames=boss_frames,
-                            boss_passive_frames=boss_passive_frames,
-                        )
-                        last_bomb_tap_ms = 0
-                        last_bomb_cell = None
-                elif not player.is_busy and not session.item_test:
-                    if level.is_boss or level.stage_code == "1-6":
-                        boss_alive = (
-                            session.boss is not None and session.boss.alive
-                        ) or any(getattr(e, "is_boss", False) and e.alive for e in enemies)
-                        if not boss_alive:
-                            player.start_victory()
-                    else:
-                        exit_rect = level.get_exit_rect()
-                        if exit_rect and exit_rect.collidepoint(player.rect.center):
-                            player.start_victory()
 
-            if not in_match:
-                break
+                if in_match:
+                    if player.victory_finished:
+                        if session.item_test:
+                            level, enemies = _load_stage_into(
+                                session,
+                                player,
+                                bombs,
+                                powerups,
+                                full_game_over=False,
+                                boss_frames=boss_frames,
+                                boss_passive_frames=boss_passive_frames,
+                            )
+                            last_bomb_tap_ms = 0
+                            last_bomb_cell = None
+                        elif level.is_boss or level.stage_code == "1-6":
+                            in_match = False
+                        elif session.endless:
+                            session.endless_level += 1
+                            level, enemies = _load_stage_into(
+                                session,
+                                player,
+                                bombs,
+                                powerups,
+                                full_game_over=False,
+                                boss_frames=boss_frames,
+                                boss_passive_frames=boss_passive_frames,
+                            )
+                            last_bomb_tap_ms = 0
+                            last_bomb_cell = None
+                        else:
+                            session.stage_index = (session.stage_index + 1) % len(WORLD_1_STAGES)
+                            level, enemies = _load_stage_into(
+                                session,
+                                player,
+                                bombs,
+                                powerups,
+                                full_game_over=False,
+                                boss_frames=boss_frames,
+                                boss_passive_frames=boss_passive_frames,
+                            )
+                            last_bomb_tap_ms = 0
+                            last_bomb_cell = None
+                    elif not player.is_busy and not session.item_test:
+                        if level.is_boss or level.stage_code == "1-6":
+                            boss_alive = (
+                                session.boss is not None and session.boss.alive
+                            ) or any(getattr(e, "is_boss", False) and e.alive for e in enemies)
+                            if not boss_alive:
+                                player.start_victory()
+                        else:
+                            exit_rect = level.get_exit_rect()
+                            if exit_rect and exit_rect.collidepoint(player.rect.center):
+                                player.start_victory()
 
-            bombs = [b for b in bombs if not b.finished]
+                if not in_match:
+                    break
+
+                bombs = [b for b in bombs if not b.finished]
 
             map_w = level.cols * TILE_SIZE
             map_h = level.rows * TILE_SIZE
@@ -710,6 +747,7 @@ def main() -> None:
 
             hud.draw(screen, level, player, time_left_sec)
             screen.blit(game_surface, (0, HUD_HEIGHT))
+            pause_overlay.draw(screen)
 
             pygame.display.flip()
             clock.tick(FPS)

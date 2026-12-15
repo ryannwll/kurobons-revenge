@@ -399,12 +399,16 @@ class PowerUp:
             player.has_remote = True
             player.has_piercing = False
             player.has_power_bomb = False
+            player.has_jelly_bomb = False
         elif self.item_id == "piercing_bomb":
             player.has_piercing = True
             player.has_remote = False
             player.has_power_bomb = False
+            player.has_jelly_bomb = False
         elif self.item_id == "jelly_bomb":
             player.has_jelly_bomb = True
+            player.has_remote = False
+            player.has_piercing = False
             player.has_power_bomb = False
         elif self.item_id == "power_bomb":
             player.has_power_bomb = True

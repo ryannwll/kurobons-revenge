@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import os
 import random
 import pygame
 
@@ -12,6 +13,43 @@ from src.settings import ENEMY_COLOR, ENEMY_SPEED, SOLID_TILES, TILE_SIZE
 
 ENEMY_MARGIN = 4
 INTERSECTION_TURN_CHANCE = 0.03
+
+_ENEMY_FRAMES_CACHE: dict[str, list[pygame.Surface]] = {}
+
+
+def _load_archetype_frames(archetype: str) -> list[pygame.Surface]:
+    """Carrega e fatia horizontalmente os frames do arquétipo (com cache e fallback)."""
+    if archetype in _ENEMY_FRAMES_CACHE:
+        return _ENEMY_FRAMES_CACHE[archetype]
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    candidates = [
+        os.path.join(base_dir, "assets", "sprites", "enemies", f"{archetype}.png"),
+        os.path.join(base_dir, "assets", "sprites", f"enemy_{archetype}.png"),
+    ]
+    sprite_path = next((p for p in candidates if os.path.isfile(p)), None)
+    if sprite_path is None:
+        _ENEMY_FRAMES_CACHE[archetype] = []
+        return []
+
+    sheet = pygame.image.load(sprite_path).convert_alpha()
+    w, h = sheet.get_size()
+    if w <= 0 or h <= 0:
+        _ENEMY_FRAMES_CACHE[archetype] = []
+        return []
+
+    # Se for uma tira horizontal (ex: 32x16, 48x16, 64x16), divide em quadros quadrados
+    frame_count = max(1, round(w / h)) if w >= h * 1.5 else 1
+    frame_w = w // frame_count
+
+    frames: list[pygame.Surface] = []
+    for i in range(frame_count):
+        rect = pygame.Rect(i * frame_w, 0, frame_w, h)
+        frames.append(sheet.subsurface(rect).copy())
+
+    _ENEMY_FRAMES_CACHE[archetype] = frames
+    return frames
+
 
 ARCHETYPE_SETTINGS: dict[str, dict] = {
     "patroller": {
@@ -135,7 +173,7 @@ class Enemy:
         self.hp = max(1, scale_hp_ceil(arch["hp"], hp_mult))
         self.aggro_px = arch["aggro_tiles"] * TILE_SIZE
         self.color = color if color is not None else arch["color"]
-        self.frames = frames or []
+        self.frames = frames if frames is not None else _load_archetype_frames(self.archetype)
 
         self.alive = True
         self.hurt_frames = 0
@@ -413,6 +451,8 @@ class Enemy:
 
         if chosen is not None:
             scaled = pygame.transform.scale(chosen, (self.rect.w, self.rect.h))
+            if self.dir_x < 0:
+                scaled = pygame.transform.flip(scaled, True, False)
             surface.blit(scaled, self.rect.topleft)
         else:
             pygame.draw.rect(surface, self.color, self.rect, border_radius=12)
