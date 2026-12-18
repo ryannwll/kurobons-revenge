@@ -31,11 +31,13 @@ WORLD_1_STAGES: list[StageDefinition] = [
         code="1-3",
         name="STAGE 1-3",
         tmj_path="assets/maps/w1-3.tmj",
+        subroom_tmj="assets/maps/subroom1-3.tmj",
     ),
     StageDefinition(
         code="1-4",
         name="STAGE 1-4",
         tmj_path="assets/maps/w1-4.tmj",
+        subroom_tmj="assets/maps/subroom1-4.tmj",
     ),
     StageDefinition(
         code="1-5",

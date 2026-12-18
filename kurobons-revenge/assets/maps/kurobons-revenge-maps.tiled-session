@@ -1,5 +1,5 @@
 {
-    "activeFile": "w2-6.tmx",
+    "activeFile": "subroom1-4 - cópia.tmx",
     "expandedProjectPaths": [
     ],
     "fileStates": {
@@ -15,52 +15,68 @@
             "scaleInDock": 1.3155,
             "scaleInEditor": 1
         },
+        "subroom1-4 - cópia.tmx": {
+            "scale": 3.8725694444444447,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 88.05523177620371,
+                "y": 72.17430287814938
+            }
+        },
+        "subroom1-4.tmx": {
+            "scale": 3.8725694444444447,
+            "selectedLayer": 1,
+            "viewCenter": {
+                "x": 88.05523177620371,
+                "y": 72.17430287814938
+            }
+        },
         "w1-1.tmx": {
             "scale": 2.6810096153846152,
-            "selectedLayer": 3,
+            "selectedLayer": 4,
             "viewCenter": {
                 "x": 128.3098717833767,
                 "y": 104.25177082399355
             }
         },
         "w1-2.tmx": {
-            "scale": 1.53,
-            "selectedLayer": 2,
+            "scale": 2.1974,
+            "selectedLayer": 0,
             "viewCenter": {
-                "x": 46.405228758169926,
-                "y": 120.58823529411764
+                "x": 128.33348502776008,
+                "y": 104.44161281514519
             }
         },
         "w1-3.tmx": {
-            "scale": 2.68,
-            "selectedLayer": 0,
+            "scale": 1.9686,
+            "selectedLayer": 4,
             "viewCenter": {
-                "x": 141.41791044776116,
-                "y": 112.49999999999999
+                "x": 128.00975312404753,
+                "y": 104.38890582139594
             }
         },
         "w1-4.tmx": {
-            "scale": 1.67,
+            "scale": 1.1982,
             "selectedLayer": 4,
             "viewCenter": {
-                "x": 241.3173652694611,
-                "y": 150.5988023952096
+                "x": 248.70639292271738,
+                "y": 136.45468202303456
             }
         },
         "w1-5.tmx": {
-            "scale": 2.99,
-            "selectedLayer": 2,
+            "scale": 1.9142,
+            "selectedLayer": 3,
             "viewCenter": {
-                "x": 125.75250836120401,
-                "y": 98.16053511705685
+                "x": 136.34938877860202,
+                "y": 120.41583951520218
             }
         },
         "w1-6.tmx": {
-            "scale": 2.5192,
+            "scale": 2.51,
             "selectedLayer": 2,
             "viewCenter": {
-                "x": 114.32200698634486,
-                "y": 101.02413464591935
+                "x": 120.31872509960161,
+                "y": 104.18326693227091
             }
         },
         "w2-6.tmx": {
@@ -91,7 +107,7 @@
     "last.exportedFilePath": "/Users/mac/Documents/VScode/Kurobon's Revenge/kurobons-revenge/assets/maps",
     "last.externalTilesetPath": "/Users/mac/Documents/VScode/Kurobon's Revenge/kurobons-revenge/assets/maps",
     "last.imagePath": "/Users/mac/Documents/VScode/Kurobon's Revenge/kurobons-revenge/assets/sprites",
-    "map.height": 13,
+    "map.height": 9,
     "map.lastUsedExportFilter": "Arquivos de mapa JSON (*.tmj *.json)",
     "map.lastUsedFormat": "tmx",
     "map.tileHeight": 16,
@@ -101,23 +117,29 @@
         "world1-base.tsx",
         "world1-base2.tsx",
         "generaltiles-bomb03.tsx",
+        "w1-2.tmx",
         "w1-6.tmx",
-        "w2-6.tmx"
+        "w1-1.tmx",
+        "w1-4.tmx",
+        "w1-3.tmx",
+        "w1-5.tmx",
+        "subroom1-4.tmx",
+        "subroom1-4 - cópia.tmx"
     ],
     "project": "kurobons-revenge-maps.tiled-project",
     "recentFiles": [
         "world1-base.tsx",
         "world1-base2.tsx",
         "generaltiles-bomb03.tsx",
+        "w1-2.tmx",
         "w1-6.tmx",
-        "w2-6.tmx",
-        "w1-5.tmx",
+        "w1-1.tmx",
         "w1-4.tmx",
         "w1-3.tmx",
-        "w1-2.tmx",
-        "w1-1.tmx",
-        "wordl1-kr.tmx",
-        "softblock-world1.tsx"
+        "w1-5.tmx",
+        "subroom1-4.tmx",
+        "subroom1-4 - cópia.tmx",
+        "w2-6.tmx"
     ],
     "tileset.lastUsedFilter": "Ficheiros de conjunto de tiles Tiled (*.tsx *.xml)",
     "tileset.lastUsedFormat": "tsx",

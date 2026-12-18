@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="17" height="15" tilewidth="16" tileheight="16" infinite="0" nextlayerid="5" nextobjectid="2">
+ <editorsettings>
+  <export target="w1-5.tmj" format="json"/>
+ </editorsettings>
  <tileset firstgid="1" source="generaltiles-bomb03.tsx"/>
  <layer id="1" name="chao" width="17" height="15">
   <data encoding="csv">
@@ -30,7 +33,7 @@
 881,0,0,982,983,984,0,0,0,0,1001,0,0,0,0,0,884,
 881,0,0,1002,1003,1004,0,0,0,0,0,0,0,0,0,0,884,
 881,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,904,
-901,0,905,0,0,0,0,1005,1007,0,962,1006,1006,1007,0,0,904,
+901,0,0,0,0,0,0,1005,1007,0,962,1006,1006,1007,0,0,904,
 901,0,0,962,963,964,0,0,0,0,981,0,0,0,0,0,904,
 901,0,0,1002,1003,1004,0,0,0,0,1001,0,0,0,0,0,904,
 901,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,904,

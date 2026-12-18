@@ -134,6 +134,11 @@ class GameSession:
         self.stage_start_ms: int = pygame.time.get_ticks()
         self.boss = None
         self.enemy_projectiles: list[EnemyProjectile] = []
+        self.subroom_banner_until: int = 0
+        self.subroom_banner_text: str = ""
+        self.visited_subrooms: set[str] = set()
+        self.checkpoint_room: str | None = None
+        self.good_ending_allies: int = 0
 
 
 def _get_arena_rect(level: Level) -> pygame.Rect:
@@ -199,6 +204,11 @@ def _populate_item_test_arena(level: Level) -> list[PowerUp]:
     return test_powerups
 
 
+def _resolve_difficulty_key(rules: GameRules) -> str:
+    raw = getattr(rules, "key", None) or rules.name
+    return raw.strip().lower().replace(" ", "_").replace("-", "_")
+
+
 def _build_level_and_enemies(
     session: GameSession,
     boss_frames: list[pygame.Surface] | None = None,
@@ -207,19 +217,20 @@ def _build_level_and_enemies(
     """Constrói o cenário, inimigos comuns, boss (se houver) e itens iniciais da fase."""
     session.enemy_projectiles.clear()
     session.boss = None
+    diff_key = _resolve_difficulty_key(session.rules)
 
     if session.item_test:
-        level = Level(stage=WORLD_1_STAGES[0])
+        level = Level(stage=WORLD_1_STAGES[0], difficulty=diff_key)
         test_powerups = _populate_item_test_arena(level)
         session.stage_start_ms = pygame.time.get_ticks()
         session.time_stop_until = 0
         return level, [], test_powerups
 
     if session.endless:
-        level = Level(endless_level=session.endless_level)
+        level = Level(endless_level=session.endless_level, difficulty=diff_key)
     else:
         stage = WORLD_1_STAGES[session.stage_index % len(WORLD_1_STAGES)]
-        level = Level(stage=stage)
+        level = Level(stage=stage, difficulty=diff_key)
 
     enemies: list[Enemy] = []
 
@@ -440,6 +451,7 @@ def main() -> None:
     game_surface = pygame.Surface((WIDTH, GAME_HEIGHT))
     hud = HUD()
     pause_overlay = PauseOverlay(scale=2)
+    banner_font = pygame.font.SysFont("consolas", 16, bold=True)
 
     while True:
         choice = _run_title_menu(screen, clock)
@@ -484,6 +496,8 @@ def main() -> None:
                 session.stage_start_ms += dt_ms
                 if session.time_stop_until > now:
                     session.time_stop_until += dt_ms
+                if session.subroom_banner_until > now:
+                    session.subroom_banner_until += dt_ms
 
             time_stopped = now < session.time_stop_until
 
@@ -613,9 +627,59 @@ def main() -> None:
             if pause_overlay.paused:
                 pause_overlay.update()
             else:
-                level.update()
+                level.update(enemies_alive=len(enemies))
                 player.handle_input(level.grid, bombs, dt_ms=dt_ms, level=level)
                 player.update(dt_ms=dt_ms)
+
+                keys = pygame.key.get_pressed()
+                pressing_up = bool(keys[pygame.K_UP] or keys[pygame.K_w])
+                enter_door = level.get_enterable_subroom_door(player.rect, pressing_up)
+                if enter_door is not None and not player.is_busy:
+                    reward_spec = level.get_subroom_reward_spec(enter_door)
+                    room_id = str(reward_spec["room_id"])
+                    if not enter_door.visited:
+                        enter_door.visited = True
+                        session.visited_subrooms.add(room_id)
+                        session.score += int(reward_spec["score_bonus"])
+                        if reward_spec["checkpoint"]:
+                            session.checkpoint_room = room_id
+                        if reward_spec["good_ending"]:
+                            session.good_ending_allies += 1
+
+                    entered = level.enter_subroom(room_id, player, enter_door)
+                    if entered:
+                        session.subroom_banner_text = (
+                            f"{room_id} | item={reward_spec['grants_item']} | "
+                            f"chk={reward_spec['checkpoint']} | +{reward_spec['score_bonus']}"
+                        )
+                        session.subroom_banner_until = now + 2600
+
+                # Resgate automático do aliado na sub-sala (sem diálogo)
+                if level.is_subroom and not level.rescue_saved:
+                    ally_pos = level.get_ally_pos()
+                    if ally_pos is not None:
+                        ac, ar = ally_pos
+                        ally_rect = pygame.Rect(
+                            ac * TILE_SIZE, ar * TILE_SIZE, TILE_SIZE, TILE_SIZE
+                        )
+                        if player.rect.inflate(18, 18).colliderect(ally_rect):
+                            level.rescue_saved = True
+                            level.cage_broken = True
+                            session.good_ending_allies += 1
+                            session.score += 1500
+                            player.max_bombs += 1
+                            session.subroom_banner_text = (
+                                "ALIADO RESGATADO! +1 BOMBA | DICA: VA ATE A SAIDA"
+                            )
+                            session.subroom_banner_until = now + 3500
+
+                # Saída da sub-sala
+                if level.is_subroom and not player.is_busy:
+                    subroom_exit_rect = level.get_subroom_exit_rect()
+                    if subroom_exit_rect and subroom_exit_rect.colliderect(player.rect.inflate(8, 8)):
+                        level.exit_subroom(player)
+                        session.subroom_banner_text = ""
+                        session.subroom_banner_until = 0
 
                 if (
                     player.skull_curse == "auto_bomb"
@@ -779,12 +843,39 @@ def main() -> None:
                 if powerup.destroyed:
                     powerup.draw(world_surface)
             player.draw(world_surface)
+
+            if level.is_subroom:
+                ally_pos = level.get_ally_pos()
+                if ally_pos is not None:
+                    ac, ar = ally_pos
+                    ally_rect = pygame.Rect(
+                        ac * TILE_SIZE, ar * TILE_SIZE, TILE_SIZE, TILE_SIZE
+                    )
+                    ally_frame = getattr(player, "image", None)
+                    if ally_frame is not None:
+                        tinted_ally = pygame.transform.scale(
+                            ally_frame.copy(), (TILE_SIZE, TILE_SIZE)
+                        )
+                        if level.rescue_saved:
+                            tinted_ally.fill(
+                                (170, 255, 190, 255), special_flags=pygame.BLEND_RGBA_MULT
+                            )
+                        world_surface.blit(tinted_ally, ally_rect.topleft)
+                    else:
+                        color = (90, 230, 140) if level.rescue_saved else (120, 200, 255)
+                        pygame.draw.rect(
+                            world_surface, color, ally_rect.inflate(-8, -8), border_radius=6
+                        )
+
             for enemy in enemies:
                 enemy.draw(world_surface)
             if session.boss is not None and session.boss.alive:
                 session.boss.draw(world_surface)
             for proj in session.enemy_projectiles:
                 proj.draw(world_surface)
+
+            if hasattr(level, "draw_foreground"):
+                level.draw_foreground(world_surface)
 
             game_surface.fill(BACKGROUND_COLOR)
 
@@ -802,6 +893,16 @@ def main() -> None:
 
             hud.draw(screen, level, player, time_left_sec)
             screen.blit(game_surface, (0, HUD_HEIGHT))
+
+            if now < session.subroom_banner_until and session.subroom_banner_text:
+                banner_surf = banner_font.render(
+                    session.subroom_banner_text, True, (255, 235, 120)
+                )
+                bg_rect = banner_surf.get_rect(center=(WIDTH // 2, HUD_HEIGHT // 2)).inflate(18, 6)
+                pygame.draw.rect(screen, (18, 22, 32), bg_rect, border_radius=4)
+                pygame.draw.rect(screen, (255, 220, 80), bg_rect, width=1, border_radius=4)
+                screen.blit(banner_surf, banner_surf.get_rect(center=bg_rect.center))
+
             pause_overlay.draw(screen)
 
             pygame.display.flip()

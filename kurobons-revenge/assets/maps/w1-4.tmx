@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="31" height="17" tilewidth="16" tileheight="16" infinite="0" nextlayerid="6" nextobjectid="2">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="31" height="17" tilewidth="16" tileheight="16" infinite="0" nextlayerid="11" nextobjectid="11">
+ <editorsettings>
+  <export target="w1-4.tmj" format="json"/>
+ </editorsettings>
  <tileset firstgid="1" source="generaltiles-bomb03.tsx"/>
  <tileset firstgid="2081" source="world1-base.tsx"/>
  <tileset firstgid="2289" source="world1-base2.tsx"/>
@@ -42,9 +45,12 @@
 2225,0,0,0,0,0,0,0,0,2229,2230,2231,2232,2233,2234,2235,0,0,0,0,0,0,0,0,0,0,0,0,0,2239,2240,
 2241,0,0,0,0,0,0,0,0,2245,2246,2247,2248,2249,2250,2251,0,0,0,0,0,0,0,0,0,0,0,0,0,2255,2256,
 2257,0,0,0,0,0,0,0,0,2261,2262,2263,2264,2265,2266,2267,0,0,0,0,0,0,0,0,0,0,0,0,0,2271,2272,
-2273,2274,2275,2276,2275,2275,2284,2285,2286,2277,2278,2279,2280,2281,2282,2283,2284,2285,2286,2275,2275,2274,2275,2276,2285,2285,2284,2285,2286,2287,2288
+2273,2275,2275,2275,2275,2275,2275,2275,2275,2277,2278,2279,2280,2281,2282,2283,2275,2275,2275,2275,2275,2275,2275,2275,2275,2275,2275,2275,2275,2287,2288
 </data>
  </layer>
+ <objectgroup id="5" name="saida" parallaxx="16" parallaxy="16">
+  <object id="1" x="407.385" y="183.443"/>
+ </objectgroup>
  <layer id="3" name="solidos" width="31" height="17">
   <data encoding="csv">
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
@@ -87,7 +93,4 @@
 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 </data>
  </layer>
- <objectgroup id="5" name="saida" parallaxx="16" parallaxy="16">
-  <object id="1" x="407.385" y="183.443"/>
- </objectgroup>
 </map>
