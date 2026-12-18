@@ -45,6 +45,17 @@ def _build_fallback_bomb_frames(
     return frames
 
 
+def _has_visible_pixels(frames: list[pygame.Surface]) -> bool:
+    """Confere se há ao menos um quadro com pixels visíveis (alfa > 0)."""
+    if not frames:
+        return False
+    for frame in frames:
+        if frame.get_width() > 0 and frame.get_height() > 0:
+            if frame.get_bounding_rect().w > 0:
+                return True
+    return False
+
+
 def _is_bg_color(
     rgb: tuple[int, int, int],
     bg_rgb: tuple[int, int, int],
@@ -206,11 +217,11 @@ def _load_item2_bomb_sets() -> dict[str, list[pygame.Surface]]:
                     cell.set_at((dst_x + xx, dst_y + yy), (r, g, b, 255))
         all_frames.append(pygame.transform.scale(cell, (TILE_SIZE, TILE_SIZE)))
 
-    normal = all_frames[0:3] if len(all_frames) >= 3 else fallback_normal
-    power = all_frames[3:6] if len(all_frames) >= 6 else fallback_power
-    remote = all_frames[6:9] if len(all_frames) >= 9 else fallback_remote
-    piercing = all_frames[9:12] if len(all_frames) >= 12 else normal
-    jelly = all_frames[12:15] if len(all_frames) >= 15 else fallback_jelly
+    normal = all_frames[0:3] if _has_visible_pixels(all_frames[0:3]) else fallback_normal
+    power = all_frames[3:6] if _has_visible_pixels(all_frames[3:6]) else fallback_power
+    remote = all_frames[6:9] if _has_visible_pixels(all_frames[6:9]) else fallback_remote
+    piercing = all_frames[9:12] if _has_visible_pixels(all_frames[9:12]) else normal
+    jelly = all_frames[12:15] if _has_visible_pixels(all_frames[12:15]) else fallback_jelly
 
     return {
         "normal": normal,
@@ -334,13 +345,15 @@ class Bomb:
         rules: GameRules | None = None,
         jelly: bool = False,
         power_bomb: bool = False,
+        owner: object | None = None,
     ) -> None:
         if not Bomb._assets_loaded:
             Bomb.preload_assets()
 
         self.col = col
         self.row = row
-        self.power_bomb = power_bomb 
+        self.owner = owner
+        self.power_bomb = power_bomb
         # P-Bomb sai sempre no alcance máximo, enquanto as demais respeitam o fire_range atual
         self.fire_range = max(fire_range, MAX_P_BOMB_RANGE) if power_bomb else fire_range
 
@@ -762,6 +775,9 @@ class Bomb:
                 frames = Bomb._jelly_frames
             else:
                 frames = Bomb._normal_frames
+
+            if not frames:
+                frames = _build_fallback_bomb_frames((22, 34, 78), (44, 68, 138))
 
             pulse_cycle = (0, 1, 2, 1)
             clock_now = self.airborne_since if self.in_flight else now

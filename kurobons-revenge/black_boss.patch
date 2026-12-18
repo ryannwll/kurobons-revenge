@@ -1,0 +1,1976 @@
+diff --git a/assets/sprites/boss_black/cap_front.png b/assets/sprites/boss_black/cap_front.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..82b6dd8554b55093d323833b4dac9f08835461d5
+GIT binary patch
+literal 636
+zcmV-?0)zdDP)<h;3K|Lk000e1NJLTq001BW001Be1^@s6b9#F80006*Nkl<Zc$}@5
+z{gH$q48?!kTq#lv+lv;Xy<joYOYRQ^1A<?-Z-!Y`!+QaefQI*w;=g%A^7Ak8ert7y
+zZsD=lB62EZjCsU)+c*ku0{aR8Ogmp;_Z{e2%Ldhz&7s&1W6tn<M?B6(lXhK4tsg=V
+z)&($nYzwC^YvR`0E1wA=B<?FG?m8eMg0+^#hEs97beR)Z4m8uS9GJu%m>F<+i_c02
+z<5oO&;0!W?8I;JdK6`_=h3IS04ph@g_sx7wSlE<22YypA%o*Yy4<I5KW7cO4@nkas
+z^QF_~7hTmN@kg1se7|9j^dt5FOmU$d@Z0Z9te$cn1N}yXNAT;+@G-@5=@2p-!LN?@
+zM_P@&uIptjmQ9lDanOevF6}BBc?`JxC2sFWa>J)RtEsRnI1c<^&Vw)t1rDon2?xYb
+znVMGWXpQ6gk$F;4r)S%U{sXkLO8mf$ssp26RwL(<aY^tP(=M#JqZX*+c=(*0a#Qj9
+zPiU<liW703^UdxMx);~I+PIRNtq_4q$7MdAD%OKVSUwOi`}P!=r-2T^ZrQjLSy*rz
+z$j<@;RErFNcdH{Ek^;#&m-bbQ`$n)T?(=&{Y_1;#kPZ>&*VeH%Kt{jF=$B+u+G!4o
+zLnxwlC(KfFO&vq17r%XW+oZHzWvdP|Z(T~06Z15r{MCfcIeNEM8oy)#)*90iYC+0b
+zltrY4#+a(s<+WTx7Z4z=z%=K9TS>PjF0W*@w7iQuW3N7+UVU&r(YacIZ+zdKa{K{q
+WcUEKAFIV9J0000<MNUMnLSTYG93*!D
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/cap_ko.png b/assets/sprites/boss_black/cap_ko.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..f6fd677f4a1dd1703e1d34d8e9fb8b4a08f008dd
+GIT binary patch
+literal 336
+zcmV-W0k8gvP)<h;3K|Lk000e1NJLTq000yK000pP1^@s6-9(JO0003ONkl<Zc$|fk
+z;f=#E2u2^L8-)%-hUqZ5UE*QNF7!u&4<}ChNmgVTo<G2WtKwMSG>wyUP_P{b%NN=Z
+z*Etn<f$5D=KhkE<->c=NgZxqe!$pF0XsQFv3~4(oL8>};=+eQ0U}m(|0Qk8pr^4JF
+zcmH>IoZVG`nFSDG`{Y!$FZSL>u+7hooP+ThHUnl%{bue^vb4E-RYh137S`=WMBwhM
+z+pD)BbImM-({s5SMD`LOBKT|0b9wChl7AV>H&xi|axt^Wk!Oi_?$+%Ez;k&J5r~Xa
+zHnaU5ni&8UJX4mas)z`xio5rGD8F8gy|wnSk7w5v)><1qS7<u91J%kBHaI*(D|iw!
+i>=QNx&cHKONYxwvCb_VSbInBn0000<MNUMnLSTZ^rIj)O
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/cap_side.png b/assets/sprites/boss_black/cap_side.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..11962b3e7f7d387474327768d68160daff2e9f8a
+GIT binary patch
+literal 636
+zcmV-?0)zdDP)<h;3K|Lk000e1NJLTq001BW001Be1^@s6b9#F80006*Nkl<Zc%03b
+z>(Qkk42B<ewiGA^deLGyy<joeOZEpBLGiY;-<-`%MpVrECXfUb??jrhx_I_j-h3eU
+zQ{I#K^%mTR*uSyBlyx`vi9BI@ZqVjy0e7$L0`U6@xYinDXRJ+#%d)V1=BF5!a>evj
+zC|}q;oj3%vlRrGW@?NAjqm;TNGfJfn^b~9YR$$5F&%tIPBzHsv5UsV?$%~!50QIVo
+zs%0)yRyGxnh^_ZWkbP(xwzBuSc&-slNcYjfirRL3_Ff3tkV8DEallj|v5&+s3rg5c
+zfMCHb8N8dcfmf6{WlSqEMgUP+MkE9fAENjWyYSl}V#6-{AuEUwL<o|dlN@FdyQ$W?
+zeRo)j%Q_HqVL5nTJjPW<#VOe(O=QIwLyWO5K^ukJQoN#usR+Q7NGKdyYsB`iPxgbf
+z*CByY@h-s|Y1duNo3_y~#xTf4sY@`~WMnSmrs*upa!aCGJmH%+BWlhha_xB94S!5(
+z1U}13JD!~Z#-;d5+I8PA!MbJ)PpzE82$Ya(<WbkFhBIi<lTFz1y=%vr#7P<dG?j35
+zsFf}g#FKi(4wRGu3U2B^DZ@A!)`G4K=lY_Q>PVQFHg}HFp%PXCCG2+cUD$&K7ho-?
+zok2phg-C0S*`3-7_{hm|9mpFmy3_|CEk!>mdEOE632d)iG^6Cem)mh6afkr?{DI`Z
+zIg%ahTz&LF{_0SAO62rd{tx~OzW!tKq#1R_x?i)Uxjt{0=f-d3t3RhB!|LSOEBON^
+W)_S-)*r8_t0000<MNUMnLSTYVXf00w
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/cap_tilt.png b/assets/sprites/boss_black/cap_tilt.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..8146b0b2bc78b968a91e48aba3f11342e0364047
+GIT binary patch
+literal 754
+zcmV<O0uB9%P)<h;3K|Lk000e1NJLTq0018V0018d1^@s6AFdWT0008HNkl<Zc$}?Q
+z>#^n_2tDp>DW(|Giz&wRqQxY=us;+6#w2%lmKp9BUz{TXdISE0Ff)&RA%yU??sEbF
+zYuL>f&>7G$_Gse^n34LgF*4gN8yV&`8_C=F^#KeN00ba;jK}!{Xb1srdb;M0;C_b$
+zp!N|%AcTPKX|c*NMl8#s3IH+2Hh&A?JmWh6=W<*GsA~eFIAYAyv;%9KskKG*7?OHS
+zH+OS;tre7VZ}iR+z-m}h_XM@}v7FitwYNvvy9at4PIo@_z>CUmI5*Yr!2@>35;N0)
+z%jH0=)pwF*S<sDOuh%Za=I2`v$oX5jfm6z;wW98uw%ck?0BC`?tqYhgV9w73%(^gU
+z496ImQdSq)?;%f_QJ7JDz-8}#o!gH9FLlD5jQ~eXi-c2+Z1TWL<^kNgJ)Gxxxqjae
+zZQT&>C9@(mm37MzHAB?>L+Dts;4HvamNFP20MfT#BrE}m0f~d<h%)X{Ou*lPMRxQ3
+zK;S%2gxWHOnGq^(z|73{GMb(xl~$doupcW%hs#HT(B(hPFQwnJT}zrBE3l5c2U@k0
+z{?gmVD~y8Kbv|CfkGC47j1vLJ+DME9ZMlUZ82W$|BGguLb=<IeyHb^awuydBKu8S0
+z&c1tPP|6@`Wo%m)1*-doTn=4iE1&|~lsa)wu>^ZGLH}3+7Gzr&<Z>WU)Ed663#LM7
+zC0M}G2}r+`=F3~o503<-5{3}8@JJfg_2Wq<pmze#*J>_@eUEW2hby@@4I?hacqfdH
+zlHo1*NI*pHc1rn1Ky(J|NYFR%)B~a;fl+P0_0*s$ZwK}m16F3mNgg9EBPLj14|qpl
+zeBIQ2bLnWwSR$S94ePbY*aeR%W`JUhIBLdGvl6*I$7aSq#1*0u^anD<`SJfvc#qP*
+kv7_?k_MZU!6EFb$0cLiNu_HmYYXATM07*qoM6N<$f|RvchyVZp
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/cap_wreck.png b/assets/sprites/boss_black/cap_wreck.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..fb4729aee8e53ce3509f0cc5815914b04fcd97a6
+GIT binary patch
+literal 649
+zcmV;40(Sk0P)<h;3K|Lk000e1NJLTq001BW0018d1^@s6hE~sv0006|Nkl<Zc$}?Q
+z+p(x13|#M=QlJ=$!D6%+iV3}NKXfrb@Nwp3h7lsLOJ3-LcT&3X@^amy{QCv?O!q7K
+zc?%xGrQ9}w_kNfxA_V}v_kUuc0-%J@HW8^$3%u|5`}N947o=qC*VWH};JshEceDO2
+zf#q!2HUXdO+L~TOiii}Non!V17y=OENa865Aaa0`1jUGhx+(P{#~KAZ$drHzs2YHp
+z$h!I_FtzmhoB`(mWCtL>BcO=XzU2ZdMtWUJKn(5)Y5=B5Yc?pKPTSp_7@QtI6JQJB
+zesevSbGU|2qXC#_K>;wB`y|%5h2p)htrsI!YN4_SH0J3ufFKqL3($RV{b%1&r{A$+
+zvLEBr4FE0+m^D9yYiya8mSC!KF0;Toy~>6H9BEi9Rlh)|la=!+UBvp-WAVwkTLceP
+z3rej6SD`?iK(-lqdMA+Bov-y;f6j{`U{47PP7CyfVo&+i=C#VHu>~H3!=7>lru^VY
+ziL$4`R!HeMVGm*fQ8%*`O`qEAS?Gdli5ZDIa0@uPt@ii4s=0OX0<?F*0-$U$VBN=K
+zSSOyJwgrx}Tg#9VLntSa$GWdu46e3TZ|+lNxD6Q~Vw{*l^Ij)(0DO(`EnYQ4vZy&n
+zaGxX=!2Y~8V}VgT>JRf0Tr!#{*XtF5ifw%lkkmj#leh!!-|;;#-XCv1pKG1yEkGa*
+z?2Vd1@NWIo1yd3v0{F(v8u*Hx0dN5SOrQ_8UM43sfhmvQgma)qGXs4*;Fn*hFaLwD
+j_x<`0cSqt^|AYSl<a53C##tqo00000NkvXXu0mjf$p|R2
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/flame_cyan_0.png b/assets/sprites/boss_black/flame_cyan_0.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..2eaef68dbca899bce7cb347c5ba0b10b34acbff9
+GIT binary patch
+literal 288
+zcmV+*0pI?KP)<h;3K|Lk000e1NJLTq000&M000&U1^@s6#I$TX0002zNkl<Zc$}?N
+zK@P+q2pmj5rw^vja}O&@Q7YMW5>v5Z7z6|&;94i!o*ASqp+}Gx0YeJ8R@AmMK|ANw
+zKbK57PR=SAtL2ej6KMw6Nu9?Q_a^DoN%QOsG<$Kr!)4WIXZeOIBmxW3SFu4vkz7L&
+zBhQZS?dBjGV^x!cLWH|T$G#|<oZ%Gu0o6)Tu-WU@`{^pQ>f>s?3}lf0Qv8-i($f}g
+z{s@jKw%v5}D*C__q9epN#vBMP9c}k|*%~}XyGQuG6$GF^m%ww9tcul?_4F}F2eFV_
+mSyr|yc@WOTHb4XmLcs^_5GD~?tX+Ws0000<MNUMnLSTaS8Frcg
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/flame_cyan_1.png b/assets/sprites/boss_black/flame_cyan_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..6cd7d17f96cc9cc4a00507e63e3363b53ae8c881
+GIT binary patch
+literal 242
+zcmV<O01f|%P)<h;3K|Lk000e1NJLTq000vJ000vR1^@s6a!@wR0002FNkl<Zc$}S7
+zK@P(p3=7jf2M^Ak=N)J|0|}wCgj%BD+I57;2^0_ovbNWjfKi>A*SA%ofB;bR=TP4g
+zSpy%uh;$~zO19dpA}W2^ySW@Jr`9GFwiu>vv3)C3fK_B4=ROX`O|#N-CgqySjLF^;
+z+*U8U@th_2IJJe$YdT_XrSy%HWM<Dx^M?n75mEThvbnUOKAN+C5Gsp;*ah_FO_Nbw
+sbg*&5og#y8i);ngPgw|0;HnY%0)IexZsJbqvH$=807*qoM6N<$g6q*`6951J
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/flame_cyan_2.png b/assets/sprites/boss_black/flame_cyan_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..63b6e4392994bd78f9d3b728126cc9b443bcb6a2
+GIT binary patch
+literal 214
+zcmeAS@N?(olHy`uVBq!ia0vp^0wB!61|;P_|4#%`b3I)gLn`Jh4T=_OQQ+b3nSPl0
+z`r}ml98&|=J9p1mT(P?(!ew*t#Bqy;U0xA_*D{+XW;~j`Vr6XOBF1OWt1C-{CLI%Y
+z`+j`7*2hO4eUB72O!N?mSDrCnCdB;bcJ0VekMg&36s4C}w_dF^4So0{k6);S<@kP<
+z{R!O3$1UTRDJ3N`mnSh6tbZHrF@2V$^?k!5SMGUh#va_UZ1)lMjr^KP8xKCy{Q4Q_
+OPzFy|KbLh*2~7as)mF&>
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/flame_cyan_3.png b/assets/sprites/boss_black/flame_cyan_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ace2fa9e5817fb18b7e563199625ffa4f8d3e5b
+GIT binary patch
+literal 207
+zcmV;=05JcFP)<h;3K|Lk000e1NJLTq000gE000mO1^@s6CX`M(0001%Nkl<Zc$|%r
+zYYxLO2!kE8%QXk4$Mb#+R0okRNL3&92c|8sD<`)a0DBYP8ug%)xWwE{x5Zpd3125s
+zoCHaa19I;7_7K8IfvIqKKg+ZdsZAJOt1jOGp*>>6(}=s$UC+N`sULX%H{JlIcnx!m
+z6z5qFV2)vVp+tr2v?r=I>jpH>#&RdWmsc>S#cC^<@UG;2d;#3Mp_1mJdG7!K002ov
+JPDHLkV1n5~QjP!s
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/flame_fire_0.png b/assets/sprites/boss_black/flame_fire_0.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..33ca4a3be78f31dd097733835d6e503976fb7d3b
+GIT binary patch
+literal 312
+zcmV-80muG{P)<h;3K|Lk000e1NJLTq000&M000&U1^@s6#I$TX00030Nkl<Zc$}@2
+z;Sqx%422&(N1?;8jKeSt3`2KGe}I?-5L$hAUNyaZd14Y^LF63iXC2de&45FIPffuk
+zhvXblviV|w8mG|wH-w2ql`M);IIjVG(@^*XSl@m1GwuMyOQTz@=2MR7Wa|OHtN2`7
+z>xL(nUz?_&!=Q=L0Nt)waa4}svjh7(8}qXGWxI{VijTetpjwCmt!v&L3jPb2-81-~
+zN6|Tw`BB_asDpIVaYv;)UUJ&jntw$PI+i2;>`|0~F)^Blz%fIaHc@T5z4SL=qYYHI
+z0AK*NE&(~7%0+i{k9~o20ab8?19F*^getXYdcX$U6j)FXc<2l5$AF3#>QS`-0000<
+KMNUMnLSTX&D29dr
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/flame_fire_1.png b/assets/sprites/boss_black/flame_fire_1.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ed7cfd7bc53e59dfaa238bca0cab6ca5a4a6cb8
+GIT binary patch
+literal 261
+zcmV+g0s8)lP)<h;3K|Lk000e1NJLTq000vJ000vR1^@s6a!@wR0002YNkl<Zc$}3|
+z?G42s2)w>@6gv#dI82AB!`NMTKa2$MvzHJpf%E7AY=DWFiFj4_n-Q4Ao!eZmZl;8Z
+zm~&v}r<^)JBdP_QgER_J4V`yn?U;84!d;@?0RUucmZNzU5*kl;Y*EHUY*jcV9=c8$
+zGjNmC=}A@2Jl-Ae3m#+EaL?9AO{PQE7A+Ak94Q?DMouoq>$oZSM%X8s{Ikhw0J7AZ
+zd-fd@Wg{cT2A$^XjZWR5@r~uwE&`B?jJkt(m1ad`$b@hMo}}Ury^dp{R>|C%00000
+LNkvXXu0mjf@x^Oa
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/flame_fire_2.png b/assets/sprites/boss_black/flame_fire_2.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b2c15a9a6db398c7091c5ef122cd37044765e79
+GIT binary patch
+literal 241
+zcmV<N01p3&P)<h;3K|Lk000e1NJLTq000mG000mO1^@s6AM^iV0002ENkl<Zc$}q@
+z>kY#o41_<Tj6#R;G8u+p!Z36f_Xp<Dl!Qb*$-=SEmjf9tpdxzJ2Uuo=nc#9pP!T1h
+zT03*IjD`US34F-sU3;2*{#){@x@*R+ntY3qlQLY%b=U+-m`Lxqy@3yQCO|rQY2U`_
+zU99D?<`5v})cCrIF2AISNO5X-v<D*`1meE}&#~6*z1jT+E^5zmfb9i<gSNJ}VZ+d0
+rp(}pXN(^`|M(29|aZO!}Zr1w%XSIrN`36`F00000NkvXXu0mjfn<Z!&
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/flame_fire_3.png b/assets/sprites/boss_black/flame_fire_3.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..3767379b698285fb28ddc451fd322ef3825a358b
+GIT binary patch
+literal 226
+zcmV<803H8{P)<h;3K|Lk000e1NJLTq000gE000mO1^@s6CX`M(0001~Nkl<Zc$|%q
+z>k-5t2!zqOQoLel#$qhyEXMS*_rrkVD`6%xDEqlUh&BOc>}o_r{!~0Yv;@HnN=3yh
+zcW=a_NZ?eSTLCjr0)SurBrgHWxxowzp}~@uppSn{ds9oi?W`?Fppce;)^43Q!=Iqx
+z{`G$xqk{4KLYj%Ls9NuGc3Qh)6+DE?*?CE<>j+!7)@mPDoGli2u0PBh?!enkMl+zo
+co9OrP2Y@Gqq_x^0>Hq)$07*qoM6N<$g8igmpa1{>
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/giant_diag.png b/assets/sprites/boss_black/giant_diag.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a8cdee64dcbad6dd6fb72c46265992a220259b4
+GIT binary patch
+literal 1641
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/giant_down.png b/assets/sprites/boss_black/giant_down.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..11acdc79432cc508babcb6f4283eacb35810e555
+GIT binary patch
+literal 1256
+zcmV<E1Q+{>P)<h;3K|Lk000e1NJLTq001rk002M;1^@s6Wk*FF000E9Nkl<Zc%0>$
+zVUnyW426%k-cp>!;9hhwvKLv*xEJ0J4IM%PXxlS&>z*p7+8#_kFor-opsr|qKQykp
+zs>^=<+%VSq-&Ni6WA!KkfO8IRUbBA$zaWIry1rMp{b(bejA3*DfZ2_h-3S11^U9sP
+zGxAZ|<9;x@gTe44!3$_h%;;@3ZB*cEG2S%#w%)LDAN-efAAAq(HXpR{UvI-{@xUJV
+zlm502TLHlz@g9Q1w$5GG$~03xoDakHsNz5I+9PfNuMa$vnil4Y?nEu?nBW|Gb-+A6
+z!e?qeBgF5oPK02?tD!>r31CaS15An6%qqVL4II8}VaZ24jkX1CjKU+j;B!cSPDRVW
+zCxN9p{Ab`M^x*UJCu$T;GJ{2t&Lw;X9%lf=6>{iL0ZZ`?RCtE2DL+Av?W*yXnBCq1
+z`U4gw;Mefap8}SWegqH8GBJ(#Z>GLpamIhFtbH<UZrb{5S3uqMc-8UM1;GQIeh-}V
+z6B$RS8Y(n<1;6|ROXf??oKp1>cL2QdHJc>vu8x{E8aFY4`yJ3a88={<ULzrQoCu(|
+z1J=yQ?`quiYyJNEY}YD6!<3(|+jkFVQ_J*~om<e=T7~yWDsFk)afjK~Sw*rPw-M(G
+zw8B=@<LaopbBz(s=B)QL@;%@H;KQClXa1xgk{E43$tr$78s--cxnWlD5P%PRg0g@m
+zbXM3^ptVRSvdR+96?Z`O$(~0*OOiEs%|=z>#U!QX@xd!2ABJ)?o|LqIj<j5XkqG>?
+z!G5NzB{29Rbe;rO&O^Rb<6OjAgbL5cOE|(IQs^-8xC?%fd)Yc;2w7d@_cL6CZ8^%?
+z#!!~WN$J50`F9kP)~dhygFt0V&$6p=2yR3=R)-kp<5=D6d+TuX+H7;@ng&PyaLVn8
+zc|5{I+fkyaU;E*yCO5C?wrkg|?(iu&Bty1Xo<|%hP%NCO0}?u&Gmz9F>$8YeZc74l
+z76C67%f*bDpVEc0%uT<@v8UhqEN57<RoqqO{Muq!jC@Pl)ZbOd$dPVHug7Wn1&T>$
+zb;ncQT3irpt(7_24F*61=QYEbhOF5OpuFF|bn{^^(jv_lq)7hV$>U-HUxIf6r{;bE
+zP-X|KW(grQ?-u#ZIw0H7|5JGx%89_7Sl;+ytJh|h?O1u6gQKhwYEyY~aG?VnxN4W#
+z<nxOPZb8$7R=fRIWC3$O7JLCt*+N2dgQP1pcaJRl8ay#3aFTT^XEzorn5V>-e|%7C
+zp_o;Nt@xvi@YD*Qv`k-F4I_O5D1Kq?-hz|RPmTJzePi9ePkTDNrhah0q=IOfzLd;;
+zPs{X$b^C^!*TaYFyPE_)0Ei(3xY_QpbFP3^xA->XGw@V4p}B2k@S!<FCsw7%I+s>G
+zDNcj-Kwf9KsBJ&$9Twv8Eycly)cEELFtrMyqk7O~y!KHoYj3}&l5I2G+tO(HmJjDE
+z)*XP+RbRcZ<R>z9PgV-#ZL|?DLZ)}*YjNB6!cre}ORrVAb7^%>EA;g|qIGQNVf>%2
+zmv+e)J5;rLk}f=6_6jMN2fw_X%NHQCM?QM^dT+s#F9G+c$#wM!`g8}ndHx5s+VZ{G
+SJxqH50000<MNUMnLSTY}gKath
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/giant_side.png b/assets/sprites/boss_black/giant_side.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..f5e5e18be639f51abd33790aab03591a6d4aab6d
+GIT binary patch
+literal 1260
+zcmV<I1QYv-P)<h;3K|Lk000e1NJLTq002M$001rs1^@s6n3o^)000EDNkl<Zc%1E8
+zVVa{L41LZwN3n-V?}CScyO_h&ySP6P2p9xwyR*C9_kA;Cr-I}qBq4FYb68K@JG^1u
+zGjqOdqBBCDeeRXHFOktRSY4bYz>LQO-2zP9znF`2K1IaQpiFQgir3731#!Uy9h@&X
+z%n`;1H0M#~1<n(^VW@r(h{6*QFcvFYSSNv2fQu;=61oX&fv=OG5wHS6<E8Kc8VPpe
+zO_EU2)@rtkXN9lKEiF|YlB{otzXX!-Lhy3ZIEf%(HPEd<S>!7;Ut&i>hvEPXl7OA?
+zU2K*lSV6$E!ZR?q!$+s*31lP~TOTOa{Js0KQ}}R?pGT;q5FW@)za{)|Z$38N>v9sz
+z2u$I_!UrS}m~Q|Q0olIq5#CUUR|G8Hu?=n?Gu@J|OO5&A$zr7Ny&7~&9y%>~!kHQK
+ztjAQxX;IMvl6Pis#r()v5Rnjm!$?p!CUVpFlZ3xHRYCYe!R1=E^-c_!iWS@^huLbZ
+zCwya58Z$=$H83;SO#mzaPl9B!MCtXb2@Vf6?&=r`Skj=<3L+MU<6~=17O*it-EZoR
+zc7A~9f$4q&(W5$HcU%^cA~?KW?FZDXKyCw448SYW<GcK#wuI?^gPk9+vnK(wPJ$Gk
+zjExVAT4Ll*P~Kn36ai!!KLc$p83w=NKM#Zlyy4fZqXZcnwHYmog+uhN2F@kz+X|ro
+zo)&&Lc44Xg0T31tgx6fgQAiHCK=wajViFUJFeUId;eqJb3&j1GZGoD<H0U4!s5;T)
+zK=&wxSIz%<G*5{8MCb&h_O%e{c*%q(BGu7VBg#eX_uvu%K++hy3G8$ek5KY+N!W|E
+z-vyNbY3|2qM1r=DciOMy7)SZUyRjpn-0Kc~B$V0VPN;_Ve+tztU}mIrl?R}4NEwEg
+z)hT}~zOqlVxR$v(wQH7keqdc!tm_&Rrn8ydPvEP4%fF3$3rI8PA>RTGO!wPy1o%Ty
+zwE%Yq+%Uim?fnlRn!nrzf5R5oIl(gP>kWg=P_~q(AV21(BY_$PdWDu~9h8_E7+K8)
+zTD66D;<6KrWi(^6NT6;5CAF1;_mtvZjZ3MpEQ-o%QF#yG>jKOii;)3#e$=&JRDRxp
+zjDT9!*Q!v5%1k&9oIxnGlykiZwFG8=91i+Bxqh`YUV8s<9w?iip?p@7kl~^gWKEJ(
+zO<u8)5Pbj{dl<(jGzu32-V&yG4HUwY|1l<&$`74rt;^E`Id;sB<10{X0Wua-qi_+l
+zRrB1TAPMA^p-lMfp@?R8X!=Tnwg;+XUE(%dvzj1)n8%kt%<L<|jpW9RUaPjHG+JY(
+z8LXgIHL5{2XC+#VQYphX{9agzsOiMYs?SmUHlsK3Q1q<U?rGbOXPi%={c6u)RGK)b
+zbcUEYI*e94-eqtH<`}j_tlfu%Fq|)f70kXn6bmQ~ORH&Lw&Ge{As{aruJXaXNr|lb
+z#1=V_6=G$lH@in$(23?~oKKDqO_oaiF(5eIeIm3lFjBIJ1861j*z6STLg^UY0+{`=
+zAPF?%QhPjNJjf@+n*YBbq1^J(ugJvpg^N#oNh;u@Uz3yg*cT;BeC(^T8vdD=rGEio
+WZ~~@Fd&cGf0000<MNUMnLSTZgcu4aA
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/glove_h.png b/assets/sprites/boss_black/glove_h.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..5797e50bed148a2a7fa4a10dea9a63ad48efcaac
+GIT binary patch
+literal 329
+zcmV-P0k-~$P)<h;3K|Lk000e1NJLTq000>P000>X1^@s6#OZ}&0003HNkl<Zc$}@4
+z(G`Or3`N1yQMwH7BE#S=Wtr|mKNJn*B~faAJcf|V3mEb4o)u%<Uv>^8SMyqsCV2|m
+zb9uKx>vwy`j6oXY0Mz6SAav0?z^@!MJpv%UvhX}eiCF&>c2ExqWJ=sp5=FjOqHb`^
+ztQ_3JxuBZ!g#ZbZgKnyyohu&$L>5!ar2-_F3L>hTa#?^r#?N-VbDNTa0Nt5a$Dtxg
+zi3G5qOi>rhATi5jGeP+T)Gh!amT91xm;#0%2t@s$kFk$&2xOhg15ziYpzq7g1sn~M
+z^{;<GsFafw@PH!tKY^_Ufg~RSuon$P?G6AsB#>klKy*6c-#!9R2YQfU>V@RWl}LkK
+bx>EfB27_pMMxHw?00000NkvXXu0mjf-a~@@
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black/glove_v.png b/assets/sprites/boss_black/glove_v.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..1d4b4020fe6950f6e5491d67b3c23da1d8c45685
+GIT binary patch
+literal 306
+zcmV-20nPr2P)<h;3K|Lk000e1NJLTq000&M000^Y1^@s6vv#aN0002_Nkl<Zc$}@3
+z;Sqx{2!+9OlrEED;xOqh%`)93{ZWaL03qtT>s{5y2O$^{#wyBvw1TXM8qmeiz!jPT
+zKzyAazP|ulc5ymrNdZcUP|9cjk?1=9J><U!oq#WV`E}{Rv9{ft4sV4o+{^n3000@~
+z|3(afYqhE}ick`-x~upA8A%)-1f|-|12*DTZuA1VpC?!)lVlu$w|tJNt(XOB2}q~S
+zy9$+JyB=Frj9{%6&E(lc?r9m~9M4RK=G9-2n^M7^jdb<+Y0;_Dz1Do-C2>#FZ&b%E
+zg?r=Ho`d6~(@<M22Uqw^0_~$Jo!s8fJ{PJN7ZZq#ABL}rD6iR_5C8xG07*qoM6N<$
+Ef>wuzQ~&?~
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/sprites/boss_black_sheet.png b/assets/sprites/boss_black_sheet.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..867ec3eaad91b52433cc7aec1466e005bfdcf4a9
+GIT binary patch
+literal 22428
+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
+
+literal 0
+HcmV?d00001
+
+diff --git a/main.py b/main.py
+index f9da9b5..3154933 100644
+--- a/main.py
++++ b/main.py
+@@ -5,6 +5,7 @@ import sys
+ import pygame
+ 
+ from src.bomb import Bomb
++from src.boss_black import BlackBomberBoss, load_black_boss_sprites
+ from src.bosses import BOSS_SPRITE_SIZE, DragonBoss
+ from src.difficulty import DIFFICULTY_PRESETS, GameRules, apply_og_mode
+ from src.enemy import Enemy, EnemyProjectile, build_stage_enemies
+@@ -107,7 +108,7 @@ class GameSession:
+         self.score: int = 0
+         self.time_stop_until: int = 0
+         self.stage_start_ms: int = pygame.time.get_ticks()
+-        self.boss: DragonBoss | None = None
++        self.boss: DragonBoss | BlackBomberBoss | None = None
+         self.enemy_projectiles: list[EnemyProjectile] = []
+ 
+ 
+@@ -201,17 +202,27 @@ def _build_level_and_enemies(
+     is_boss_stage = bool(level.is_boss or level.stage_code == "1-6" or level.boss_spawns)
+     if is_boss_stage:
+         boss_col, boss_row = _apply_boss_battle_spawns(level)
+-        session.boss = DragonBoss(
+-            boss_col,
+-            boss_row,
+-            max_hp=3,
+-            frames=boss_frames or [],
+-            speed_mult=session.rules.enemy_speed_multiplier,
+-            proj_speed_mult=session.rules.projectile_speed_multiplier,
+-            hp_mult=session.rules.enemy_hp_multiplier,
+-        )
+-        if boss_passive_frames:
+-            session.boss.passive_frames = boss_passive_frames
++        if level.stage_code == "1-7":
++            session.boss = BlackBomberBoss(
++                boss_col,
++                boss_row,
++                sprites=load_black_boss_sprites(),
++                speed_mult=session.rules.enemy_speed_multiplier,
++                proj_speed_mult=session.rules.projectile_speed_multiplier,
++                hp_mult=session.rules.enemy_hp_multiplier,
++            )
++        else:
++            session.boss = DragonBoss(
++                boss_col,
++                boss_row,
++                max_hp=3,
++                frames=boss_frames or [],
++                speed_mult=session.rules.enemy_speed_multiplier,
++                proj_speed_mult=session.rules.projectile_speed_multiplier,
++                hp_mult=session.rules.enemy_hp_multiplier,
++            )
++            if boss_passive_frames:
++                session.boss.passive_frames = boss_passive_frames
+     else:
+         stage_num = session.endless_level if session.endless else (session.stage_index + 1)
+         enemies = build_stage_enemies(
+@@ -624,6 +635,9 @@ def main() -> None:
+                             _get_arena_rect(level),
+                             player=player,
+                             projectiles=session.enemy_projectiles,
++                            level=level,
++                            bombs=bombs,
++                            powerups=powerups,
+                         )
+                     session.boss.check_explosion_collision(bombs)
+                     if (
+@@ -741,7 +755,10 @@ def main() -> None:
+             for proj in session.enemy_projectiles:
+                 proj.draw(world_surface)
+ 
+-            cam_x = max(0, min(player.rect.centerx - WIDTH // 2, map_w - WIDTH))
++            if map_w < WIDTH:  # mapa mais estreito que a janela (ex.: 1-7): centraliza
++                cam_x = -((WIDTH - map_w) // 2)
++            else:
++                cam_x = max(0, min(player.rect.centerx - WIDTH // 2, map_w - WIDTH))
+             cam_y = max(0, min(player.rect.centery - GAME_HEIGHT // 2, map_h - GAME_HEIGHT))
+             game_surface.blit(world_surface, (-cam_x, -cam_y))
+ 
+diff --git a/src/boss_black.py b/src/boss_black.py
+new file mode 100644
+index 0000000..efb41e7
+--- /dev/null
++++ b/src/boss_black.py
+@@ -0,0 +1,937 @@
++"""Black Bomberman - chefe final (fase 1-7). Duas formas, 6 HP cada, cada uma com sua máquina de estados.
++
++FORMA 1 - Black's Machine (robô gigante)
++    Anda em volta da arena pelas paredes (ENTER -> TRAVEL). Nas paredes laterais para e ataca (PREP):
++      * punhos: saem dos ombros, andam na horizontal e se cruzam no centro da arena;
++      * (depois de 2 hits) duas correntes de fogo que atravessam a arena devagar, em corredores
++        alternados (uma linha atingida, uma livre no meio).
++    Ao chegar no topo, para e expõe o ponto fraco vermelho (EXPOSED): só aí leva dano.
++FORMA 2 - cápsula voadora
++    No chão persegue o jogador (CHASE) e é vulnerável. Se o jogador chega perto, decola (LIFT), voa
++    para outra região largando bombas (FLY) e pousa (LAND). Se vê uma bomba na sua frente, decola e
++    solta quatro correntes de fogo nas direções cardinais (SPIT). Voando é invulnerável.
++
++Sprites: assets/sprites/boss_black/*.png (gerados por tools/cut_boss_black.py). Sem eles, desenha formas.
++"""
++
++from __future__ import annotations
++
++import math
++import os
++import random
++from collections import deque
++from enum import Enum, auto
++
++import pygame
++
++from src.bomb import Bomb
++from src.difficulty import scale_hp_ceil
++from src.settings import SOLID_TILES, TILE_SIZE
++
++T = TILE_SIZE
++
++# ---------------------------------------------------------------------------
++# AJUSTES (frames a 60 FPS; velocidades em px por frame)
++# ---------------------------------------------------------------------------
++HITS_PER_FORM = 6
++EXTRA_ATTACKS_AFTER_HITS = 2  # a partir de quantos hits a máquina passa a usar as correntes de fogo
++HURT_FRAMES = 60  # invulnerabilidade curta depois de cada hit
++
++# Forma 1
++GIANT_SCALE = 2.6  # ampliação do sprite original
++GIANT_WIDTH_TILES = 2.5  # largura do corpo (lado a lado dos ombros)
++GIANT_DEPTH_TILES = 3.5  # comprimento do corpo (de trás até o painel vermelho)
++STAND_INSET_TILES = 0.4  # o corpo fica "meio dentro da parede"
++TRAVEL_SPEED = 3.0
++EXPOSE_AT = ("top",)  # paradas com o ponto fraco exposto; ("top", "bottom") para parar nas duas
++EXPOSE_FRAMES = 270
++ATTACK_PREP_FRAMES = 30  # preparação (a máquina para e pisca) antes de atacar
++ATTACK_HOLD_FRAMES = 24  # pausa depois do último disparo antes de voltar a andar
++GLOVE_SPEED = 4.2
++GLOVE_LANE_TILES = 1.4  # distância das mãos ao centro do corpo
++GLOVE_REARM_FRAMES = 60  # depois que as duas luvas saem do mapa, ele recupera as luvas
++CHAIN_SPEED = 3.4  # velocidade constante das correntes de fogo
++CHAIN_LANE_GAP = 2  # 2 = a segunda corrente fica 2 linhas depois, com 1 corredor livre no meio
++CHAIN_PREP_EXTRA = 30  # frames entre os punhos e as correntes
++
++# Forma 2
++SMALL_HITBOX_TILES = 0.8
++CHASE_SPEED = 1.9
++RETREAT_DISTANCE_TILES = 2.3  # jogador mais perto que isso => decola
++BOMB_SIGHT_TILES = 5  # enxerga bomba na frente até essa distância
++GROUND_MIN_FRAMES = 150  # tempo mínimo no chão entre dois voos
++LIFT_FRAMES = 30
++LAND_FRAMES = 30
++FLY_SPEED = 4.2
++BOMB_EVERY_TILES = 2  # 1 bomba a cada N tiles de voo
++BOMB_RANGE = 5  # alcance das bombas que ele solta
++SPIT_FRAMES = 50
++FOUR_FIRE_SPEED = 4.6
++
++DESTROY_FRAMES = 140
++RISE_FRAMES = 70
++DYING_FRAMES = 170
++
++SIDES = ("top", "right", "bottom", "left")
++OUT_VEC = {"top": (0, -1), "right": (1, 0), "bottom": (0, 1), "left": (-1, 0)}
++DIRS = ((1, 0), (-1, 0), (0, 1), (0, -1))
++FLAME_FIRE = ("flame_fire_0", "flame_fire_1", "flame_fire_2", "flame_fire_3")
++FLAME_CYAN = ("flame_cyan_0", "flame_cyan_1", "flame_cyan_2", "flame_cyan_3")
++
++
++class St(Enum):
++    # forma 1
++    ENTER = auto()
++    TRAVEL = auto()
++    PREP = auto()
++    EXPOSED = auto()
++    DESTROY = auto()
++    # forma 2
++    RISE = auto()
++    CHASE = auto()
++    LIFT = auto()
++    FLY = auto()
++    SPIT = auto()
++    LAND = auto()
++    DYING = auto()
++
++
++# ---------------------------------------------------------------------------
++# Sprites
++# ---------------------------------------------------------------------------
++_SPRITES: dict[str, pygame.Surface] | None = None
++
++
++def load_black_boss_sprites(base_dir: str | None = None) -> dict[str, pygame.Surface]:
++    """Carrega assets/sprites/boss_black/*.png (cache). Devolve {} se a pasta não existir."""
++    global _SPRITES
++    if _SPRITES is not None:
++        return _SPRITES
++    base = base_dir or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++    folder = os.path.join(base, "assets", "sprites", "boss_black")
++    out: dict[str, pygame.Surface] = {}
++    if os.path.isdir(folder):
++        for fn in sorted(os.listdir(folder)):
++            if fn.lower().endswith(".png"):
++                out[fn[:-4]] = pygame.image.load(os.path.join(folder, fn)).convert_alpha()
++    else:
++        print("AVISO: pasta assets/sprites/boss_black não encontrada; usando formas simples.")
++    _SPRITES = out
++    return out
++
++
++def _clamp(v: float, lo: float, hi: float) -> float:
++    return max(lo, min(hi, v))
++
++
++# ---------------------------------------------------------------------------
++# Perigos
++# ---------------------------------------------------------------------------
++class Glove:
++    """Punho: segue uma lista de pontos em velocidade constante e machuca quem encostar."""
++
++    SIZE = int(T * 1.1)
++
++    def __init__(self, path: list[pygame.Vector2], speed: float) -> None:
++        self.path = [pygame.Vector2(p) for p in path]
++        self.pos = self.path[0].copy()
++        self.target = 1
++        self.speed = speed
++        self.done = False
++        hit = int(T * 0.85)
++        self.rect = pygame.Rect(0, 0, hit, hit)
++        self.rect.center = (round(self.pos.x), round(self.pos.y))
++        self.heading = (self.path[1] - self.path[0]).normalize()
++
++    @property
++    def harmful(self) -> bool:
++        return not self.done
++
++    def update(self) -> None:
++        if self.done:
++            return
++        remaining = self.speed
++        while remaining > 0 and self.target < len(self.path):
++            delta = self.path[self.target] - self.pos
++            dist = delta.length()
++            if dist <= remaining:
++                self.pos = self.path[self.target].copy()
++                remaining -= dist
++                self.target += 1
++            else:
++                self.heading = delta.normalize()
++                self.pos += self.heading * remaining
++                remaining = 0
++        if self.target >= len(self.path):
++            self.done = True
++        self.rect.center = (round(self.pos.x), round(self.pos.y))
++
++    def draw(self, surface: pygame.Surface, spr) -> None:
++        if self.done:
++            return
++        horizontal = abs(self.heading.x) >= abs(self.heading.y)
++        img = spr("glove_h" if horizontal else "glove_v", self.SIZE, self.SIZE,
++                  flip_x=horizontal and self.heading.x > 0, flip_y=(not horizontal) and self.heading.y < 0)
++        c = (round(self.pos.x), round(self.pos.y))
++        if img is not None:
++            surface.blit(img, img.get_rect(center=c))
++        else:
++            pygame.draw.circle(surface, (230, 140, 30), c, self.SIZE // 2)
++            pygame.draw.circle(surface, (90, 60, 20), c, self.SIZE // 4)
++
++
++class FireChain:
++    """Corrente de fogo: uma cabeça que anda em linha reta com velocidade constante.
++
++    O rastro atrás da cabeça continua ativo enquanto ela anda. Quando a cabeça chega ao fim
++    (parede ou limite da arena) a corrente inteira some. Nada aparece "de uma vez" no mapa.
++    """
++
++    THICK = int(T * 0.7)
++
++    def __init__(self, origin, direction, speed: float, end_limit: float | None = None,
++                 stop_at_walls: bool = False) -> None:
++        self.origin = pygame.Vector2(origin)
++        self.head = pygame.Vector2(origin)
++        self.dir = pygame.Vector2(direction)
++        self.speed = speed
++        self.end_limit = end_limit  # coordenada (no eixo da direção) em que a cabeça termina
++        self.stop_at_walls = stop_at_walls
++        self.active = True
++        self.age = 0
++        self.rect = pygame.Rect(0, 0, 1, 1)
++        self._refresh_rect()
++
++    @property
++    def harmful(self) -> bool:
++        return self.active
++
++    def _refresh_rect(self) -> None:
++        x0, y0, x1, y1 = self.origin.x, self.origin.y, self.head.x, self.head.y
++        left, top = min(x0, x1), min(y0, y1)
++        w, h = abs(x1 - x0), abs(y1 - y0)
++        if self.dir.x:
++            self.rect = pygame.Rect(round(left - T * 0.35), round(y0 - self.THICK / 2), round(w + T * 0.7), self.THICK)
++        else:
++            self.rect = pygame.Rect(round(x0 - self.THICK / 2), round(top - T * 0.35), self.THICK, round(h + T * 0.7))
++
++    def update(self, grid, arena: pygame.Rect) -> None:
++        if not self.active:
++            return
++        self.age += 1
++        self.head += self.dir * self.speed
++        if self.stop_at_walls:
++            ahead = self.head + self.dir * (T * 0.5)
++            col, row = int(ahead.x // T), int(ahead.y // T)
++            if not (0 <= row < len(grid) and 0 <= col < len(grid[0])) or grid[row][col] in SOLID_TILES:
++                self.active = False
++        if self.end_limit is not None:
++            coord = self.head.x if self.dir.x else self.head.y
++            if (coord - self.end_limit) * (self.dir.x + self.dir.y) >= 0:
++                self.active = False
++        self._refresh_rect()
++
++    def draw(self, surface: pygame.Surface, spr) -> None:
++        if not self.active:
++            return
++        length = (self.head - self.origin).length()
++        step = T * 0.55
++        n = int(length // step) + 1
++        for i in range(n + 1):
++            p = self.head - self.dir * (i * step)
++            if (p - self.origin).dot(self.dir) < -T * 0.2:
++                break
++            name = (FLAME_CYAN if i == 0 else FLAME_FIRE)[(self.age // 4 + i) % 4]
++            img = spr(name, int(T * 1.1), int(T * 1.1))
++            c = (round(p.x), round(p.y))
++            if img is not None:
++                surface.blit(img, img.get_rect(center=c))
++            else:
++                col = (90, 210, 255) if i == 0 else (255, 120, 30)
++                pygame.draw.circle(surface, col, c, T // 3)
++
++
++# ---------------------------------------------------------------------------
++# O boss
++# ---------------------------------------------------------------------------
++class BlackBomberBoss:
++    """Mesma interface do DragonBoss: update / draw / check_explosion_collision / rect / alive."""
++
++    def __init__(self, col: int, row: int, max_hp: int = HITS_PER_FORM, speed_mult: float = 1.0,
++                 proj_speed_mult: float = 1.0, hp_mult: float = 1.0, sprites=None) -> None:
++        self.speed_mult = speed_mult
++        self.proj_speed_mult = proj_speed_mult
++        self.sprites = sprites if sprites is not None else {}
++        self._scaled: dict[tuple, pygame.Surface] = {}
++        self.is_boss = True
++        self.alive = True
++        self.form = 1
++        self.form_hp = scale_hp_ceil(max_hp, hp_mult)
++        self.hp = self.form_hp
++        self.max_hp = self.form_hp
++
++        self.arena = pygame.Rect(T, T, T * 9, T * 11)
++        self.level = None
++        self.pos = pygame.Vector2((col + 0.5) * T, (row + 0.5) * T)
++        self.rect = pygame.Rect(0, 0, 1, 1)
++        self.hurt_frames = 0
++        self.anim_tick = 0
++        self.timer = 0
++        self.state = St.ENTER
++
++        self.gloves: list[Glove] = []
++        self.chains: list[FireChain] = []
++        self.telegraph: list[pygame.Rect] = []
++        self.own_bombs: list[Bomb] = []
++
++        # forma 1
++        self.s = 0.0  # distância percorrida no circuito em volta da arena
++        self.dirn = random.choice((1, -1))
++        self.facing = "left"
++        self.gloves_ready = True
++        self._rearm_timer = 0
++        self._actions: list[str] = []
++        self._lanes: list[float] = []
++        self._from = self.pos.copy()
++        self._to = self.pos.copy()
++
++        # forma 2
++        self.air_h = 0.0  # 0 = no chão, 1 = voando
++        self.dir = (0, 0)
++        self.move_t = 1.0
++        self.fly_cooldown = 0
++        self.fly_path: list[pygame.Vector2] = []
++        self.fly_tiles = 0
++        self.fly_last_tile = (-1, -1)
++        self.fly_kind = "retreat"  # retreat | spit
++        self.ko_pos = pygame.Vector2()
++
++        self._start_enter()
++        self._sync_rect()
++
++    # ------------------------------------------------------------------
++    # Leitura
++    # ------------------------------------------------------------------
++    @property
++    def hits_taken(self) -> int:
++        return self.form_hp - self.hp
++
++    @property
++    def vulnerable(self) -> bool:
++        if self.form == 1:
++            return self.state == St.EXPOSED
++        return self.state in (St.CHASE, St.LAND) and self.air_h < 0.05
++
++    @property
++    def harmless(self) -> bool:
++        """Sem dano de contato (e sem ser atingido pelo corpo)."""
++        if self.state in (St.ENTER, St.DESTROY, St.DYING, St.RISE):
++            return True
++        return self.form == 2 and self.air_h > 0.3
++
++    @property
++    def is_passive(self) -> bool:  # compatibilidade com o DragonBoss
++        return self.vulnerable
++
++    @property
++    def face(self) -> pygame.Vector2:
++        return -pygame.Vector2(OUT_VEC[self.facing])
++
++    @property
++    def weak_rect(self) -> pygame.Rect:
++        """Painel vermelho: fica na ponta da frente do corpo, virado para a arena."""
++        tip = self.pos + self.face * (GIANT_DEPTH_TILES * T / 2 - 0.55 * T)
++        if self.face.y:
++            r = pygame.Rect(0, 0, int(T * 1.2), int(T * 0.9))
++        else:
++            r = pygame.Rect(0, 0, int(T * 0.9), int(T * 1.2))
++        r.center = (round(tip.x), round(tip.y))
++        return r
++
++    def _body_size(self) -> tuple[int, int]:
++        if self.form == 1:
++            w, d = GIANT_WIDTH_TILES * T * 0.9, GIANT_DEPTH_TILES * T * 0.9
++            return (int(w), int(d)) if self.facing in ("top", "bottom") else (int(d), int(w))
++        s = int(T * SMALL_HITBOX_TILES)
++        return s, s
++
++    def _sync_rect(self) -> None:
++        w, h = self._body_size()
++        self.rect.size = (w, h)
++        if self.harmless:
++            self.rect.topleft = (-10000, -10000)
++        else:
++            self.rect.center = (round(self.pos.x), round(self.pos.y))
++
++    def _set(self, state: St) -> None:
++        self.state = state
++        self.timer = 0
++
++    def _tile(self, p=None) -> tuple[int, int]:
++        p = self.pos if p is None else p
++        return int(p.x // T), int(p.y // T)
++
++    def _tc(self, col: int, row: int) -> pygame.Vector2:
++        return pygame.Vector2((col + 0.5) * T, (row + 0.5) * T)
++
++    # ------------------------------------------------------------------
++    # Dano
++    # ------------------------------------------------------------------
++    def take_damage(self, amount: int = 1) -> bool:
++        """Aplica dano se estiver vulnerável. Retorna True se o boss morreu de vez."""
++        if not self.alive or not self.vulnerable or self.hurt_frames > 0:
++            return False
++        self.hp = max(0, self.hp - amount)
++        self.hurt_frames = HURT_FRAMES
++        if self.hp > 0:
++            return False
++        self.gloves.clear()
++        self.chains.clear()
++        self.telegraph.clear()
++        if self.form == 1:
++            self._set(St.DESTROY)
++            return False
++        self.ko_pos = self.pos.copy()
++        self._set(St.DYING)
++        return True
++
++    def check_explosion_collision(self, bombs: list) -> None:
++        if not self.alive or not self.vulnerable or self.hurt_frames > 0:
++            return
++        target = self.weak_rect if self.form == 1 else self.rect
++        for bomb in bombs:
++            if not bomb.exploding or any(bomb is b for b in self.own_bombs):
++                continue  # as bombas do próprio Black Bomberman não o machucam
++            for col, row in bomb.explosion_tiles:
++                if target.colliderect(pygame.Rect(col * T, row * T, T, T)):
++                    self.take_damage(1)
++                    return
++
++    # ------------------------------------------------------------------
++    # Update
++    # ------------------------------------------------------------------
++    def update(self, arena_rect: pygame.Rect, player=None, projectiles=None, level=None,
++               bombs: list | None = None, powerups: list | None = None, **_ignored) -> None:
++        if not self.alive:
++            return
++        self.arena = arena_rect
++        if level is not None:
++            self.level = level
++        self.anim_tick += 1
++        self.timer += 1
++        if player is not None:
++            self._player_y = player.rect.centery
++        if self.hurt_frames > 0:
++            self.hurt_frames -= 1
++        if self.fly_cooldown > 0:
++            self.fly_cooldown -= 1
++        self.own_bombs = [b for b in self.own_bombs if not b.finished]
++
++        {
++            St.ENTER: self._tick_enter, St.TRAVEL: self._tick_travel, St.PREP: self._tick_prep,
++            St.EXPOSED: self._tick_exposed, St.DESTROY: self._tick_destroy, St.RISE: self._tick_rise,
++            St.CHASE: self._tick_chase, St.LIFT: self._tick_lift, St.FLY: self._tick_fly,
++            St.SPIT: self._tick_spit, St.LAND: self._tick_land, St.DYING: self._tick_dying,
++        }[self.state](player, bombs)
++
++        self._update_hazards(player, bombs, powerups)
++        self._sync_rect()
++
++    def _update_hazards(self, player, bombs, powerups) -> None:
++        grid = self.level.grid if self.level is not None else [[0]]
++        for g in self.gloves:
++            g.update()
++        for c in self.chains:
++            c.update(grid, self.arena)
++        # luvas fora do mapa: depois de um tempo o boss as recupera
++        if self.gloves and all(g.done for g in self.gloves):
++            self.gloves.clear()
++            self._rearm_timer = GLOVE_REARM_FRAMES
++        if self._rearm_timer > 0:
++            self._rearm_timer -= 1
++            if self._rearm_timer == 0:
++                self.gloves_ready = True
++        # correntes detonam bombas no caminho
++        if bombs is not None and self.level is not None:
++            for c in self.chains:
++                if not c.active:
++                    continue
++                for b in bombs[:]:
++                    if not b.exploding and not b.finished and c.rect.colliderect(b.rect):
++                        b.detonate(self.level, bombs, powerups if powerups is not None else [])
++        self.chains = [c for c in self.chains if c.active]
++
++        if player is None or getattr(player, "is_busy", False):
++            return
++        for hz in (*self.gloves, *self.chains):
++            if hz.harmful and player.rect.colliderect(hz.rect):
++                player.take_damage()
++                return
++
++    # ==================================================================
++    # FORMA 1 - MÁQUINA GIGANTE
++    # ==================================================================
++    def _lane_rect(self) -> pygame.Rect:
++        a, d = self.arena, STAND_INSET_TILES * T
++        return pygame.Rect(round(a.left + d), round(a.top + d), round(a.w - 2 * d), round(a.h - 2 * d))
++
++    def _perim(self, s: float) -> tuple[pygame.Vector2, str]:
++        L = self._lane_rect()
++        P = 2 * (L.w + L.h)
++        s %= P
++        if s < L.w:
++            return pygame.Vector2(L.left + s, L.top), "top"
++        s -= L.w
++        if s < L.h:
++            return pygame.Vector2(L.right, L.top + s), "right"
++        s -= L.h
++        if s < L.w:
++            return pygame.Vector2(L.right - s, L.bottom), "bottom"
++        s -= L.w
++        return pygame.Vector2(L.left, L.bottom - s), "left"
++
++    def _event_points(self) -> dict[str, float]:
++        L = self._lane_rect()
++        return {"top": L.w / 2, "right": L.w + L.h / 2, "bottom": L.w + L.h + L.w / 2,
++                "left": 2 * L.w + L.h + L.h / 2}
++
++    def _corner(self) -> str | None:
++        """Perto de um canto o sprite fica inclinado."""
++        L = self._lane_rect()
++        P = 2 * (L.w + L.h)
++        corners = {"TL": 0.0, "TR": L.w, "BR": L.w + L.h, "BL": 2 * L.w + L.h}
++        for name, c in corners.items():
++            if abs(((self.s - c + P / 2) % P) - P / 2) < T * 0.9:
++                return name
++        return None
++
++    def _place(self) -> None:
++        self.pos, self.facing = self._perim(self.s)
++
++    def _start_enter(self) -> None:
++        L = self._lane_rect()
++        P = 2 * (L.w + L.h)
++        self.s = 2 * L.w + L.h  # começa no canto de baixo à esquerda
++        target, _ = self._perim(self.s)
++        self.facing = "left"
++        self.pos = pygame.Vector2(target.x - T * 4, target.y)
++        self._from, self._to = self.pos.copy(), target
++        self._set(St.ENTER)
++
++    def _tick_enter(self, player, bombs) -> None:
++        t = min(1.0, self.timer / 60)
++        self.pos = self._from.lerp(self._to, t * t * (3 - 2 * t))
++        if t >= 1.0:
++            self._place()
++            self._set(St.TRAVEL)
++
++    def _passed(self, s0: float, target: float, step: float) -> bool:
++        P = 2 * (self._lane_rect().w + self._lane_rect().h)
++        delta = ((target - s0) % P) if self.dirn > 0 else ((s0 - target) % P)
++        return 0 < delta <= step
++
++    def _tick_travel(self, player, bombs) -> None:
++        step = TRAVEL_SPEED * self.speed_mult * (1.0 + 0.05 * self.hits_taken)
++        ev = self._event_points()
++        for side in EXPOSE_AT:
++            if self._passed(self.s, ev[side], step):
++                self.s = ev[side]
++                self._place()
++                self._set(St.EXPOSED)
++                return
++        for side in ("left", "right"):
++            if self._passed(self.s, ev[side], step):
++                self.s = ev[side]
++                self._place()
++                self._begin_attack()
++                return
++        self.s += self.dirn * step
++        self._place()
++
++    # --- ataques --------------------------------------------------------
++    def _begin_attack(self) -> None:
++        self._actions = []
++        if self.gloves_ready:
++            self._actions.append("gloves")
++        if self.hits_taken >= EXTRA_ATTACKS_AFTER_HITS:
++            self._actions.append("chains")
++        self.telegraph = []
++        if "chains" in self._actions:
++            self._lanes = self._pick_chain_lanes(self._player_y)
++            self.telegraph = [pygame.Rect(self.arena.left, round(y - T / 2), self.arena.w, T) for y in self._lanes]
++        self._set(St.PREP)
++
++    _player_y = 0.0
++
++    def _tick_prep(self, player, bombs) -> None:
++        t = self.timer
++        launch_gloves = ATTACK_PREP_FRAMES
++        launch_chains = ATTACK_PREP_FRAMES + (CHAIN_PREP_EXTRA if "gloves" in self._actions else 0)
++        if "gloves" in self._actions and t == launch_gloves:
++            self._launch_gloves()
++        if "chains" in self._actions and t == launch_chains:
++            self._launch_chains()
++            self.telegraph = []
++        last = max(launch_gloves if "gloves" in self._actions else 0,
++                   launch_chains if "chains" in self._actions else 0, ATTACK_PREP_FRAMES)
++        if t >= last + ATTACK_HOLD_FRAMES:
++            self.telegraph = []
++            self._set(St.TRAVEL)
++
++    def _launch_gloves(self) -> None:
++        """Os dois punhos saem dos ombros, andam na horizontal e se cruzam no centro da arena."""
++        a, face = self.arena, self.face
++        lateral = face.rotate(90)
++        lane = GLOVE_LANE_TILES * T
++        depth = a.w if face.x else a.h
++        speed = GLOVE_SPEED * self.proj_speed_mult
++        self.gloves = []
++        for sign in (-1, 1):
++            start = self.pos + face * (T * 0.6) + lateral * (sign * lane)
++            cross = self.pos + face * (depth * 0.5 + STAND_INSET_TILES * T)  # centro da arena
++            end = self.pos + face * (depth + T * 3) - lateral * (sign * lane)
++            self.gloves.append(Glove([start, cross, end], speed))
++        self.gloves_ready = False
++
++    def _corridor_rows(self) -> list[int]:
++        """Linhas (ou colunas) totalmente livres de pilares, ou seja, os corredores."""
++        if self.level is None:
++            return list(range(self.arena.top // T, self.arena.bottom // T, 2))
++        grid, a = self.level.grid, self.arena
++        rows = []
++        for r in range(a.top // T, a.bottom // T):
++            if all(grid[r][c] not in SOLID_TILES for c in range(a.left // T, a.right // T)):
++                rows.append(r)
++        return rows
++
++    def _pick_chain_lanes(self, player_y: float) -> list[float]:
++        """Duas linhas de fogo em corredores alternados: uma sim, uma livre no meio."""
++        rows = self._corridor_rows()
++        if not rows:
++            return [self.arena.centery]
++        base = min(rows, key=lambda r: abs((r + 0.5) * T - player_y))
++        cands = [r for r in (base + CHAIN_LANE_GAP, base - CHAIN_LANE_GAP) if r in rows]
++        second = random.choice(cands) if cands else base
++        lanes = [base] if second == base else [base, second]
++        return [(r + 0.5) * T for r in lanes]
++
++    def _launch_chains(self) -> None:
++        a, face = self.arena, self.face
++        speed = CHAIN_SPEED * self.proj_speed_mult
++        x0 = a.left if face.x > 0 else a.right
++        limit = a.right + T * 0.4 if face.x > 0 else a.left - T * 0.4
++        for y in (self._lanes or [a.centery]):
++            self.chains.append(FireChain((x0, y), (face.x, 0), speed, end_limit=limit))
++
++    # --- exposição ----------------------------------------------------------
++    def _tick_exposed(self, player, bombs) -> None:
++        if self.timer >= EXPOSE_FRAMES:
++            self._set(St.TRAVEL)
++
++    # --- destruição -----------------------------------------------------------
++    def _tick_destroy(self, player, bombs) -> None:
++        if self.timer >= DESTROY_FRAMES:
++            self.form = 2
++            self.hp = self.form_hp
++            self.hurt_frames = 0
++            self.air_h = 0.0
++            self.gloves.clear()
++            self.chains.clear()
++            self._from = self.pos.copy()
++            cols = len(self.level.grid[0]) if self.level else 11
++            rows = len(self.level.grid) if self.level else 13
++            self._to = self._tc(cols // 2, rows // 2)
++            self._set(St.RISE)
++
++    # ==================================================================
++    # FORMA 2 - CÁPSULA VOADORA
++    # ==================================================================
++    def _tick_rise(self, player, bombs) -> None:
++        t = min(1.0, self.timer / RISE_FRAMES)
++        self.pos = self._from.lerp(self._to, t * t * (3 - 2 * t))
++        self.air_h = math.sin(t * math.pi) * 0.9 + 0.1 * t
++        if t >= 1.0:
++            self.air_h = 1.0
++            self._set(St.LAND)
++
++    def _free(self, col: int, row: int, bombs) -> bool:
++        grid = self.level.grid
++        if not (0 <= row < len(grid) and 0 <= col < len(grid[0])) or grid[row][col] in SOLID_TILES:
++            return False
++        for b in bombs or []:
++            if not b.exploding and not b.finished and b.rect.centerx // T == col and b.rect.centery // T == row:
++                return False
++        return True
++
++    def _bfs_step(self, start, goal, bombs):
++        """Primeiro passo do menor caminho de start até goal (ou None)."""
++        if start == goal:
++            return None
++        prev = {start: None}
++        q = deque([start])
++        while q:
++            cur = q.popleft()
++            if cur == goal:
++                break
++            for dc, dr in DIRS:
++                nxt = (cur[0] + dc, cur[1] + dr)
++                if nxt in prev:
++                    continue
++                if nxt != goal and not self._free(nxt[0], nxt[1], bombs):
++                    continue
++                if nxt == goal and not (0 <= nxt[1] < len(self.level.grid) and 0 <= nxt[0] < len(self.level.grid[0])):
++                    continue
++                prev[nxt] = cur
++                q.append(nxt)
++        if goal not in prev:
++            return None
++        node = goal
++        while prev[node] is not None and prev[node] != start:
++            node = prev[node]
++        return (node[0] - start[0], node[1] - start[1])
++
++    def _bomb_ahead(self, bombs) -> bool:
++        """Tem uma bomba (ainda não explodiu) bem na frente, na direção em que ele anda?"""
++        if self.dir == (0, 0) or not bombs:
++            return False
++        c, r = self._tile()
++        for n in range(1, BOMB_SIGHT_TILES + 1):
++            cc, rr = c + self.dir[0] * n, r + self.dir[1] * n
++            if not (0 <= rr < len(self.level.grid) and 0 <= cc < len(self.level.grid[0])):
++                return False
++            if self.level.grid[rr][cc] in SOLID_TILES:
++                return False
++            for b in bombs:
++                if not b.exploding and not b.finished and b.rect.centerx // T == cc and b.rect.centery // T == rr:
++                    return not any(b is o for o in self.own_bombs)
++        return False
++
++    def _tick_chase(self, player, bombs) -> None:
++        self.air_h = 0.0
++        if self.level is None:
++            return
++        if self.move_t >= 1.0:  # chegou no centro de um tile
++            self.pos = self._to.copy() if self.timer > 1 else self._tc(*self._tile())
++            if self.fly_cooldown <= 0 and player is not None:
++                pc, pr = player.rect.centerx / T, player.rect.centery / T
++                bc, br = self.pos.x / T, self.pos.y / T
++                if math.hypot(pc - bc, pr - br) <= RETREAT_DISTANCE_TILES:
++                    self._begin_lift("retreat", player)
++                    return
++                if self._bomb_ahead(bombs):
++                    self._begin_lift("spit", player)
++                    return
++            self._choose_step(player, bombs)
++        if self.dir != (0, 0):
++            self.move_t = min(1.0, self.move_t + CHASE_SPEED * self.speed_mult / T)
++            self.pos = self._from.lerp(self._to, self.move_t)
++
++    def _choose_step(self, player, bombs) -> None:
++        here = self._tile(self._to)
++        step = None
++        if player is not None:
++            goal = (player.rect.centerx // T, player.rect.centery // T)
++            step = self._bfs_step(here, goal, bombs)
++        if step is None:
++            opts = [d for d in DIRS if self._free(here[0] + d[0], here[1] + d[1], bombs)]
++            step = random.choice(opts) if opts else None
++        if step is None or not self._free(here[0] + step[0], here[1] + step[1], bombs):
++            self.dir, self.move_t = (0, 0), 1.0
++            return
++        self.dir = step
++        self._from = self._tc(*here)
++        self._to = self._tc(here[0] + step[0], here[1] + step[1])
++        self.move_t = 0.0
++
++    def _snap_to_tile(self) -> None:
++        self.pos = self._tc(*self._tile())
++        self.move_t = 1.0
++        self._to = self.pos.copy()
++        self._from = self.pos.copy()
++
++    def _begin_lift(self, kind: str, player) -> None:
++        self._snap_to_tile()
++        self.fly_kind = kind
++        if kind == "retreat":
++            self._plan_flight(player)
++        self._set(St.LIFT)
++
++    def _plan_flight(self, player) -> None:
++        """Voa em L pelos corredores até um canto longe do jogador (assim dá para largar bombas)."""
++        cols, rows = len(self.level.grid[0]), len(self.level.grid)
++        corners = [(1, 1), (cols - 2, 1), (1, rows - 2), (cols - 2, rows - 2)]
++        pc, pr = player.rect.centerx // T, player.rect.centery // T
++        corners.sort(key=lambda p: -(abs(p[0] - pc) + abs(p[1] - pr)))
++        tc, tr = random.choice(corners[:2])
++        c, r = self._tile()
++        mid = (tc, r) if self.level.grid[r][tc] not in SOLID_TILES and r % 2 == 1 else (c, tr)
++        self.fly_path = [self._tc(*mid), self._tc(tc, tr)]
++        self.fly_tiles = 0
++        self.fly_last_tile = (-1, -1)
++
++    def _tick_lift(self, player, bombs) -> None:
++        self.air_h = min(1.0, self.timer / LIFT_FRAMES)
++        if self.timer >= LIFT_FRAMES:
++            self._set(St.FLY if self.fly_kind == "retreat" else St.SPIT)
++
++    def _tick_fly(self, player, bombs) -> None:
++        self.air_h = 1.0
++        step = FLY_SPEED * self.speed_mult
++        while step > 0 and self.fly_path:
++            delta = self.fly_path[0] - self.pos
++            dist = delta.length()
++            if dist <= step:
++                self.pos = self.fly_path.pop(0)
++                step -= dist
++            else:
++                self.pos += delta.normalize() * step
++                self.dir = (1 if delta.x > 0.1 else -1 if delta.x < -0.1 else 0, 1 if delta.y > 0.1 else -1 if delta.y < -0.1 else 0)
++                step = 0
++        tile = self._tile()
++        if tile != self.fly_last_tile:
++            self.fly_last_tile = tile
++            if self.fly_tiles % BOMB_EVERY_TILES == 0:
++                self._drop_bomb(bombs)
++            self.fly_tiles += 1
++        if not self.fly_path:
++            self._snap_to_tile()
++            self._set(St.LAND)
++
++    def _drop_bomb(self, bombs) -> None:
++        if bombs is None or self.level is None:
++            return
++        c, r = self._tile()
++        if not self.level.is_walkable(c, r):
++            return
++        if any(b.rect.centerx // T == c and b.rect.centery // T == r for b in bombs):
++            return
++        bomb = Bomb(c, r, BOMB_RANGE)  # bomba normal, com temporizador próprio
++        bombs.append(bomb)
++        self.own_bombs.append(bomb)
++
++    def _tick_spit(self, player, bombs) -> None:
++        self.air_h = 1.0
++        if self.timer == 12:  # quatro correntes, uma para cada direção cardinal
++            for dc, dr in DIRS:
++                self.chains.append(FireChain(self.pos, (dc, dr), FOUR_FIRE_SPEED * self.proj_speed_mult,
++                                             stop_at_walls=True))
++        if self.timer >= SPIT_FRAMES:
++            self._set(St.LAND)
++
++    def _tick_land(self, player, bombs) -> None:
++        self.air_h = max(0.0, 1.0 - self.timer / LAND_FRAMES)
++        if self.timer >= LAND_FRAMES:
++            self.air_h = 0.0
++            self.fly_cooldown = GROUND_MIN_FRAMES
++            self.dir = (0, 0)
++            self._snap_to_tile()
++            self._set(St.CHASE)
++
++    def _tick_dying(self, player, bombs) -> None:
++        if self.timer >= DYING_FRAMES:
++            self.alive = False
++
++    # ==================================================================
++    # DESENHO
++    # ==================================================================
++    def _spr(self, name: str, w: int, h: int, flip_x: bool = False, flip_y: bool = False):
++        base = self.sprites.get(name)
++        if base is None:
++            return None
++        key = (name, w, h, flip_x, flip_y)
++        img = self._scaled.get(key)
++        if img is None:
++            img = pygame.transform.scale(base, (w, h))
++            if flip_x or flip_y:
++                img = pygame.transform.flip(img, flip_x, flip_y)
++            self._scaled[key] = img
++        return img
++
++    def draw(self, surface: pygame.Surface) -> None:
++        if not self.alive:
++            return
++        for r in self.telegraph:
++            ov = pygame.Surface(r.size, pygame.SRCALPHA)
++            ov.fill((255, 140, 40, 60 + int(40 * abs(math.sin(self.anim_tick * 0.2)))))
++            surface.blit(ov, r.topleft)
++        for c in self.chains:
++            c.draw(surface, self._spr)
++        for g in self.gloves:
++            g.draw(surface, self._spr)
++        if self.hurt_frames > 0 and (self.hurt_frames // 3) % 2 == 0 and self.state not in (St.DESTROY, St.DYING):
++            return
++        if self.form == 1:
++            self._draw_giant(surface)
++        else:
++            self._draw_small(surface)
++
++    def _draw_giant(self, surface: pygame.Surface) -> None:
++        cx, cy = round(self.pos.x), round(self.pos.y)
++        if self.state == St.DESTROY:
++            cx += random.randint(-4, 4)
++            cy += random.randint(-4, 4)
++        W, D = int(GIANT_WIDTH_TILES * T), int(GIANT_DEPTH_TILES * T)
++        corner = self._corner() if self.state == St.TRAVEL else None
++        f = self.facing
++        if corner:
++            sz = int(T * 3.4)
++            img = self._spr("giant_diag", sz, sz, flip_x=corner in ("TL", "BL"), flip_y=corner in ("BR", "BL"))
++        elif f in ("top", "bottom"):
++            img = self._spr("giant_down", W, D, flip_y=(f == "bottom"))
++        else:
++            img = self._spr("giant_side", D, W, flip_x=(f == "left"))
++        if img is not None:
++            surface.blit(img, img.get_rect(center=(cx, cy)))
++        else:
++            w, h = (W, D) if f in ("top", "bottom") else (D, W)
++            body = pygame.Rect(0, 0, w, h)
++            body.center = (cx, cy)
++            pygame.draw.rect(surface, (80, 90, 120), body, border_radius=16)
++            pygame.draw.rect(surface, (235, 150, 40), body, width=5, border_radius=16)
++            pygame.draw.rect(surface, (230, 40, 40), self.weak_rect, border_radius=6)
++        if self.state == St.PREP and (self.timer // 4) % 2 == 0:  # piscando: vai atacar
++            ov = pygame.Surface((W if f in ("top", "bottom") else D, D if f in ("top", "bottom") else W), pygame.SRCALPHA)
++            ov.fill((255, 255, 255, 70))
++            surface.blit(ov, ov.get_rect(center=(cx, cy)))
++        if self.state == St.EXPOSED:  # realça o ponto fraco
++            pulse = 90 + int(80 * abs(math.sin(self.anim_tick * 0.25)))
++            wr = self.weak_rect
++            ov = pygame.Surface(wr.size, pygame.SRCALPHA)
++            ov.fill((255, 255, 120, pulse))
++            surface.blit(ov, wr.topleft)
++        if self.state == St.DESTROY:  # explosões em cima do corpo
++            for i in range(5):
++                ox = random.randint(-W // 2, W // 2)
++                oy = random.randint(-D // 2, D // 2)
++                img = self._spr(FLAME_FIRE[(self.anim_tick // 3 + i) % 4], T * 2, T * 2)
++                if img is not None:
++                    surface.blit(img, img.get_rect(center=(cx + ox, cy + oy)))
++                else:
++                    pygame.draw.circle(surface, (255, 200, 80), (cx + ox, cy + oy), T // 2)
++
++    def _draw_small(self, surface: pygame.Surface) -> None:
++        size = int(T * 1.5)
++        cx, cy = round(self.pos.x), round(self.pos.y)
++        if self.state == St.DYING:
++            img = self._spr("cap_wreck", size, size)
++            if img is not None:
++                surface.blit(img, img.get_rect(center=(cx, cy)))
++            ko = self._spr("cap_ko", int(T * 1.1), int(T * 1.0))
++            hop = abs(math.sin(self.timer * 0.12)) * 30 if self.timer < 100 else 0
++            pos = (round(self.ko_pos.x - T * 0.9), round(self.ko_pos.y - hop))
++            if ko is not None:
++                surface.blit(ko, ko.get_rect(center=pos))
++            return
++        if self.air_h > 0.01:  # sombra no chão
++            sh = pygame.Surface((T, T // 2), pygame.SRCALPHA)
++            pygame.draw.ellipse(sh, (0, 0, 0, 90), sh.get_rect())
++            surface.blit(sh, sh.get_rect(center=(cx, cy + T // 3)))
++        cy -= int(self.air_h * T * 0.8)
++        moving_side = self.dir[0] != 0 and self.air_h > 0.5
++        name = "cap_side" if moving_side else "cap_front"
++        img = self._spr(name, size, size, flip_x=moving_side and self.dir[0] < 0)
++        if img is not None:
++            surface.blit(img, img.get_rect(center=(cx, cy)))
++        else:
++            pygame.draw.circle(surface, (40, 120, 90), (cx, cy), T // 2)
++            pygame.draw.circle(surface, (255, 255, 255), (cx, cy), T // 2, 3)
+diff --git a/src/bosses.py b/src/bosses.py
+index 47b5244..3a049a4 100644
+--- a/src/bosses.py
++++ b/src/bosses.py
+@@ -204,6 +204,7 @@ class DragonBoss:
+         arena_rect: pygame.Rect,
+         player=None,
+         projectiles: list[EnemyProjectile] | None = None,
++        **_ignored,
+     ) -> None:
+         if not self.alive:
+             return
+diff --git a/src/stages.py b/src/stages.py
+index 4ecad95..7c08f48 100644
+--- a/src/stages.py
++++ b/src/stages.py
+@@ -137,4 +137,24 @@ WORLD_1_STAGES: list[StageDefinition] = [
+             "###############",
+         ),
+     ),
++    StageDefinition(
++        code="1-7",
++        name="BLACK BOMBER",
++        is_boss=True,
++        layout=(
++            "###########",
++            "#.........#",
++            "#.#.#.#.#.#",
++            "#....X....#",
++            "#.#.#.#.#.#",
++            "#.........#",
++            "#.#.#.#.#.#",
++            "#.........#",
++            "#.#.#.#.#.#",
++            "#....P....#",
++            "#.#.#.#.#.#",
++            "#.........#",
++            "###########",
++        ),
++    ),
+ ]
+\ No newline at end of file
+diff --git a/tools/cut_boss_black.py b/tools/cut_boss_black.py
+new file mode 100644
+index 0000000..9b7601d
+--- /dev/null
++++ b/tools/cut_boss_black.py
+@@ -0,0 +1,99 @@
++"""Recorta os sprites do boss Bomberman Preto de assets/sprites/boss_black_sheet.png.
++
++    python tools/cut_boss_black.py
++
++Saída: assets/sprites/boss_black/<nome>.png (RGBA, fundo transparente).
++Os retângulos abaixo (x0, y0, x1, y1) são em pixels da sheet original (307x366).
++Cada recorte é "apertado" automaticamente (remove a margem transparente).
++Precisa de: pip install pillow
++"""
++
++import os
++
++from PIL import Image
++
++KEY_COLORS = {(255, 0, 255), (0, 128, 255)}  # rosa e azul de fundo da sheet
++
++# nome -> (retângulo, apagar_preto?)  — preto só nas chamas, que vêm sobre fundo preto
++SPRITES = {
++    # máquina gigante (painel vermelho = ponto fraco, fica virado para a arena)
++    "giant_down": ((0, 103, 66, 171), False),   # rosto/painel para baixo (parede de cima)
++    "giant_side": ((0, 176, 69, 228), False),   # painel para a esquerda (parede da direita)
++    "giant_diag": ((150, 104, 219, 171), False),  # inclinada (curvas nos cantos)
++    # punhos
++    "glove_h": ((108, 169, 136, 197), False),
++    "glove_v": ((72, 172, 102, 203), False),
++    # cápsula do Black Bomberman
++    "cap_front": ((150, 169, 186, 203), False),
++    "cap_tilt": ((186, 169, 220, 204), False),
++    "cap_side": ((219, 169, 254, 204), False),
++    "cap_wreck": ((171, 306, 206, 338), False),
++    "cap_ko": ((175, 337, 201, 360), False),
++    # chamas azuis (aquecendo) e laranja (queimando)
++    "flame_cyan_0": ((135, 203, 169, 229), True),
++    "flame_cyan_1": ((169, 203, 195, 229), True),
++    "flame_cyan_2": ((195, 210, 214, 229), True),
++    "flame_cyan_3": ((213, 210, 231, 229), True),
++    "flame_fire_0": ((1, 313, 35, 339), True),
++    "flame_fire_1": ((36, 313, 62, 339), True),
++    "flame_fire_2": ((62, 322, 80, 339), True),
++    "flame_fire_3": ((80, 322, 98, 339), True),
++}
++
++
++def cut(sheet: Image.Image, box, kill_black: bool) -> Image.Image:
++    img = sheet.crop(box).convert("RGBA")
++    px = img.load()
++    for y in range(img.height):
++        for x in range(img.width):
++            r, g, b, _ = px[x, y]
++            if (r, g, b) in KEY_COLORS or (kill_black and (r, g, b) == (0, 0, 0)):
++                px[x, y] = (0, 0, 0, 0)
++    img = keep_largest_blob(img)
++    bbox = img.getbbox()
++    return img.crop(bbox) if bbox else img
++
++
++def keep_largest_blob(img: Image.Image) -> Image.Image:
++    """Mantém só o maior conjunto de pixels conectados (junta partes a até 2 px de distância)."""
++    w, h = img.size
++    px = img.load()
++    solid = {(x, y) for y in range(h) for x in range(w) if px[x, y][3] > 0}
++    near = [(dx, dy) for dx in range(-2, 3) for dy in range(-2, 3) if (dx, dy) != (0, 0)]
++    seen: set = set()
++    best: list = []
++    for start in solid:
++        if start in seen:
++            continue
++        comp, stack = [], [start]
++        seen.add(start)
++        while stack:
++            x, y = stack.pop()
++            comp.append((x, y))
++            for dx, dy in near:
++                n = (x + dx, y + dy)
++                if n in solid and n not in seen:
++                    seen.add(n)
++                    stack.append(n)
++        if len(comp) > len(best):
++            best = comp
++    keep = set(best)
++    for (x, y) in solid - keep:
++        px[x, y] = (0, 0, 0, 0)
++    return img
++
++
++def main() -> None:
++    base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++    src = os.path.join(base, "assets", "sprites", "boss_black_sheet.png")
++    out = os.path.join(base, "assets", "sprites", "boss_black")
++    os.makedirs(out, exist_ok=True)
++    sheet = Image.open(src).convert("RGB")
++    for name, (box, kill_black) in SPRITES.items():
++        img = cut(sheet, box, kill_black)
++        img.save(os.path.join(out, f"{name}.png"))
++        print(f"{name}: {img.size}")
++
++
++if __name__ == "__main__":
++    main()

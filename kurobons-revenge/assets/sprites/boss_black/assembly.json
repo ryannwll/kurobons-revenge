@@ -1,0 +1,67 @@
+{
+  "vertical": {
+    "shoulder_dx": 1.35,
+    "shoulder_dy": -0.35,
+    "shoulder_size": 1.1,
+    "arm_dx": 1.45,
+    "arm_dy": 0.25,
+    "arm_size": 1.0,
+    "glove_dx": 1.38,
+    "glove_dy": 0.23,
+    "glove_size": 1.1,
+    "cap_dx": 0.0,
+    "cap_dy": -0.45,
+    "cap_size": 1.35,
+    "glove_spr": "glove_v",
+    "cap_top_spr": "cap_front",
+    "cap_bot_spr": "cap_back"
+  },
+  "side": {
+    "shoulder_front": 0.9,
+    "shoulder_y": -1.1,
+    "shoulder_size": 1.05,
+    "arm_front": 0.85,
+    "arm_y": -0.25,
+    "arm_size": 0.95,
+    "glove_front": 1.35,
+    "glove_y": -0.05,
+    "glove_size": 1.05,
+    "cap_dx": -0.1,
+    "cap_dy": -0.55,
+    "cap_size": 1.35,
+    "glove_spr": "glove_v",
+    "cap_spr": "cap_tilt",
+    "arm2_front": 0.25,
+    "arm2_y": 0.65
+  },
+  "diag": {
+    "arms_size": 3.1,
+    "arms_dx": 0.25,
+    "arms_dy": 0.25,
+    "cap_dx": -0.2,
+    "cap_dy": -0.35,
+    "cap_size": 1.35,
+    "TL": {
+      "flip_x": true,
+      "flip_y": false,
+      "cap_flip_x": true
+    },
+    "TR": {
+      "flip_x": true,
+      "flip_y": false,
+      "cap_flip_x": true
+    },
+    "BL": {
+      "flip_x": false,
+      "flip_y": true,
+      "cap_flip_x": false
+    },
+    "BR": {
+      "flip_x": true,
+      "flip_y": false,
+      "cap_flip_x": true
+    },
+    "cap_spr": "cap_tilt",
+    "body_angle": 55
+  }
+}

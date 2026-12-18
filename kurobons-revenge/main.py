@@ -5,8 +5,7 @@ import sys
 import pygame
 
 from src.bomb import Bomb
-from src.boss_black import BlackBomberBoss
-from src.bosses import BOSS_SPRITE_SIZE, DragonBoss
+from src.bosses import BOSS_SPRITE_SIZE, create_stage_boss
 from src.difficulty import DIFFICULTY_PRESETS, GameRules, apply_og_mode
 from src.enemy import Enemy, EnemyProjectile, build_stage_enemies
 from src.hud import HUD
@@ -15,13 +14,13 @@ from src.louies import get_next_louie_variant
 from src.pause import PauseOverlay
 from src.player import Player
 from src.powerup import ITEM_CATALOG, PowerUp
+from src.sandbox_lab import run_sandbox_lab
 from src.settings import (
     BACKGROUND_COLOR,
     ENEMY_SPEED,
     FPS,
     GAME_HEIGHT,
     HEIGHT,
-    HUD_ACCENT_COLOR,
     HUD_HEIGHT,
     HUD_TEXT_COLOR,
     TILE_FLOOR,
@@ -32,7 +31,8 @@ from src.settings import (
 )
 from src.stages import WORLD_1_STAGES
 
-STAGE_TIME_LIMIT_SEC = 180
+STAGE_TIME_LIMIT_SEC = 360
+BOSS_TIME_LIMIT_SEC = 480
 DOUBLE_TAP_WINDOW_MS = 450
 DIFFICULTY_KEYS = [
     "normal",
@@ -43,7 +43,7 @@ DIFFICULTY_KEYS = [
     "true_nightmare",
 ]
 OG_OPTIONS = ["OFF", "OG MODE", "OG MODE+"]
-MODE_OPTIONS = ["CAMPAIGN", "ENDLESS", "ITEM TEST"]
+MODE_OPTIONS = ["CAMPAIGN", "ENDLESS", "ITEM TEST", "LAB"]
 
 DIR_VECTORS: dict[str, tuple[int, int]] = {
     "down": (0, 1),
@@ -53,13 +53,37 @@ DIR_VECTORS: dict[str, tuple[int, int]] = {
 }
 
 
+def _count_player_active_bombs(bombs: list[Bomb], player: Player) -> int:
+    """Conta apenas bombas ativas que pertencem ao jogador (ignora bombas do boss)."""
+    return sum(
+        1
+        for b in bombs
+        if not b.exploding
+        and not b.finished
+        and getattr(b, "owner", player) is player
+    )
+
+
+def _create_player_bomb(
+    player: Player,
+    col: int,
+    row: int,
+    bombs: list[Bomb],
+    rules: GameRules,
+) -> Bomb:
+    """Cria uma bomba associada ao jogador e aplica as regras da partida."""
+    bomb = player.create_bomb(col, row, bombs)
+    bomb.owner = player
+    bomb.rules = rules
+    return bomb
+
+
 def _load_boss_sprite_frames(target_size: int) -> tuple[list[pygame.Surface], list[pygame.Surface]]:
     """Carrega os 3 quadros de boss_dragon.png e cria a versão passiva/vulnerável."""
     base_dir = os.path.dirname(os.path.abspath(__file__))
     candidates = [
         os.path.join(base_dir, "assets", "sprites", "boss", "boss_dragon.png"),
         os.path.join(base_dir, "assets", "sprites", "boss_dragon.png"),
-        os.path.join(base_dir, "assets", "boss_dragon.png"),
         os.path.join(base_dir, "boss_dragon.png"),
     ]
     sprite_path = next((p for p in candidates if os.path.isfile(p)), None)
@@ -108,7 +132,7 @@ class GameSession:
         self.score: int = 0
         self.time_stop_until: int = 0
         self.stage_start_ms: int = pygame.time.get_ticks()
-        self.boss: DragonBoss | BlackBomberBoss | None = None
+        self.boss = None
         self.enemy_projectiles: list[EnemyProjectile] = []
 
 
@@ -202,26 +226,16 @@ def _build_level_and_enemies(
     is_boss_stage = bool(level.is_boss or level.stage_code == "1-6" or level.boss_spawns)
     if is_boss_stage:
         boss_col, boss_row = _apply_boss_battle_spawns(level)
-        if level.stage_code == "1-7":
-            session.boss = BlackBomberBoss(
-                boss_col,
-                boss_row,
-                speed_mult=session.rules.enemy_speed_multiplier,
-                proj_speed_mult=session.rules.projectile_speed_multiplier,
-                hp_mult=session.rules.enemy_hp_multiplier,
-            )
-        else:
-            session.boss = DragonBoss(
-                boss_col,
-                boss_row,
-                max_hp=3,
-                frames=boss_frames or [],
-                speed_mult=session.rules.enemy_speed_multiplier,
-                proj_speed_mult=session.rules.projectile_speed_multiplier,
-                hp_mult=session.rules.enemy_hp_multiplier,
-            )
-            if boss_passive_frames:
-                session.boss.passive_frames = boss_passive_frames
+        session.boss = create_stage_boss(
+            level.stage_code,
+            boss_col,
+            boss_row,
+            boss_frames=boss_frames,
+            boss_passive_frames=boss_passive_frames,
+            speed_mult=session.rules.enemy_speed_multiplier,
+            proj_speed_mult=session.rules.projectile_speed_multiplier,
+            hp_mult=session.rules.enemy_hp_multiplier,
+        )
     else:
         stage_num = session.endless_level if session.endless else (session.stage_index + 1)
         enemies = build_stage_enemies(
@@ -273,20 +287,20 @@ def _spawn_line_bombs(
     vx, vy = DIR_VECTORS.get(player.direction, (0, 1))
     col, row = start_col, start_row
 
-    while sum(1 for b in bombs if not b.exploding) < player.max_bombs:
+    while _count_player_active_bombs(bombs, player) < player.max_bombs:
         if (
             0 <= row < len(level.grid)
             and 0 <= col < len(level.grid[0])
             and level.grid[row][col] == TILE_FLOOR
             and not any(
                 not b.exploding
+                and not b.finished
                 and not getattr(b, "in_flight", False)
                 and (b.col, b.row) == (col, row)
                 for b in bombs
             )
         ):
-            bomb = player.create_bomb(col, row, bombs)
-            bomb.rules = rules
+            bomb = _create_player_bomb(player, col, row, bombs, rules)
             bombs.append(bomb)
         else:
             break
@@ -373,7 +387,7 @@ def _run_title_menu(
 
         screen.fill(BACKGROUND_COLOR)
 
-        title_surf = title_font.render("KUROBON'S REVENGE", True, HUD_ACCENT_COLOR)
+        title_surf = title_font.render("KUROBON'S REVENGE", True, (200, 30, 20))
         screen.blit(title_surf, title_surf.get_rect(center=(WIDTH // 2, 65)))
 
         diff_label = DIFFICULTY_PRESETS[DIFFICULTY_KEYS[diff_idx]].name
@@ -401,7 +415,7 @@ def _run_title_menu(
             screen.blit(surf, surf.get_rect(center=(WIDTH // 2, 160 + i * 48)))
 
         hint_surf = hint_font.render(
-            "SETAS: Navegar/Alterar  |  Z/ENTER: Confirmar  |  P: Pause  |  ESC: Menu",
+            "ARROWS: Navigate/Move  |  Z/ENTER: Confirm  |  P: Pause  |  ESC: Menu",
             True,
             (150, 150, 165),
         )
@@ -433,6 +447,17 @@ def main() -> None:
             break
 
         rules, selected_mode, start_stage, selected_skin = choice
+        if selected_mode == "LAB":
+            run_sandbox_lab(
+                screen,
+                clock,
+                boss_frames=boss_frames,
+                boss_passive_frames=boss_passive_frames,
+                initial_stage_idx=start_stage,
+                initial_skin=selected_skin,
+            )
+            continue
+
         session = GameSession(rules=rules, mode=selected_mode, start_stage=start_stage)
         pause_overlay.resume()
 
@@ -467,7 +492,12 @@ def main() -> None:
                 if time_stopped and not pause_overlay.paused:
                     session.stage_start_ms += dt_ms
                 elapsed_sec = (now - session.stage_start_ms) // 1000
-                time_left_sec = max(0, STAGE_TIME_LIMIT_SEC - elapsed_sec)
+                limit_sec = (
+                    BOSS_TIME_LIMIT_SEC
+                    if (level.is_boss or session.boss is not None)
+                    else STAGE_TIME_LIMIT_SEC
+                )
+                time_left_sec = max(0, limit_sec - elapsed_sec)
                 if not pause_overlay.paused and time_left_sec == 0 and not player.is_busy:
                     player.take_damage()
 
@@ -510,9 +540,10 @@ def main() -> None:
                             if not player.try_power_glove_action(bombs, level):
                                 col = player.rect.centerx // TILE_SIZE
                                 row = player.rect.centery // TILE_SIZE
-                                active_bombs = sum(1 for b in bombs if not b.exploding)
+                                active_bombs = _count_player_active_bombs(bombs, player)
                                 bomb_here = any(
                                     not b.exploding
+                                    and not b.finished
                                     and not getattr(b, "in_flight", False)
                                     and (b.col, b.row) == (col, row)
                                     for b in bombs
@@ -530,8 +561,7 @@ def main() -> None:
                                     )
                                     last_bomb_tap_ms = 0
                                 elif active_bombs < player.max_bombs and not bomb_here:
-                                    bomb = player.create_bomb(col, row, bombs)
-                                    bomb.rules = rules
+                                    bomb = _create_player_bomb(player, col, row, bombs, rules)
                                     bombs.append(bomb)
                                     player.idle_ms = 0
                                     last_bomb_tap_ms = now
@@ -539,8 +569,10 @@ def main() -> None:
                         elif event.key == pygame.K_x and not player.is_busy and player.has_remote:
                             for bomb in bombs:
                                 if (
-                                    bomb.remote
+                                    getattr(bomb, "owner", player) is player
+                                    and bomb.remote
                                     and not bomb.exploding
+                                    and not bomb.finished
                                     and not getattr(bomb, "in_flight", False)
                                 ):
                                     bomb.detonate(level, bombs, powerups)
@@ -588,18 +620,18 @@ def main() -> None:
                 if (
                     player.skull_curse == "auto_bomb"
                     and not player.is_busy
-                    and sum(1 for b in bombs if not b.exploding) < player.max_bombs
+                    and _count_player_active_bombs(bombs, player) < player.max_bombs
                 ):
                     col = player.rect.centerx // TILE_SIZE
                     row = player.rect.centery // TILE_SIZE
                     if not any(
                         not b.exploding
+                        and not b.finished
                         and not getattr(b, "in_flight", False)
                         and (b.col, b.row) == (col, row)
                         for b in bombs
                     ):
-                        bomb = player.create_bomb(col, row, bombs)
-                        bomb.rules = rules
+                        bomb = _create_player_bomb(player, col, row, bombs, rules)
                         bombs.append(bomb)
 
                 for bomb in bombs:
@@ -636,6 +668,7 @@ def main() -> None:
                             projectiles=session.enemy_projectiles,
                             level=level,
                             bombs=bombs,
+                            powerups=powerups,
                         )
                     session.boss.check_explosion_collision(bombs)
                     if (
@@ -753,8 +786,18 @@ def main() -> None:
             for proj in session.enemy_projectiles:
                 proj.draw(world_surface)
 
-            cam_x = max(0, min(player.rect.centerx - WIDTH // 2, map_w - WIDTH))
-            cam_y = max(0, min(player.rect.centery - GAME_HEIGHT // 2, map_h - GAME_HEIGHT))
+            game_surface.fill(BACKGROUND_COLOR)
+
+            if map_w < WIDTH:
+                cam_x = -((WIDTH - map_w) // 2)
+            else:
+                cam_x = max(0, min(player.rect.centerx - WIDTH // 2, map_w - WIDTH))
+
+            if map_h < GAME_HEIGHT:
+                cam_y = -((GAME_HEIGHT - map_h) // 2)
+            else:
+                cam_y = max(0, min(player.rect.centery - GAME_HEIGHT // 2, map_h - GAME_HEIGHT))
+
             game_surface.blit(world_surface, (-cam_x, -cam_y))
 
             hud.draw(screen, level, player, time_left_sec)

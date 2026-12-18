@@ -146,3 +146,23 @@ def apply_og_mode(rules: GameRules, plus: bool = False) -> GameRules:
         enemy_hp_multiplier=rules.enemy_hp_multiplier,
         powerup_drop_chance=rules.powerup_drop_chance,
     )
+
+def choose_difficulty_and_mode(
+    screen=None,
+    preset_key: str = "normal",
+    og_mode: bool = False,
+    og_plus: bool = False,
+) -> GameRules:
+    """
+    Retorna o objeto GameRules configurado com o preset e modificador OG.
+    Mantém o carregamento direto dos mapas sem travar o fluxo durante a migração.
+    """
+    key = (preset_key or "normal").strip().lower().replace(" ", "_")
+    base_rules = DIFFICULTY_PRESETS.get(key, DIFFICULTY_PRESETS["normal"])
+
+    if og_plus:
+        return apply_og_mode(base_rules, plus=True)
+    if og_mode:
+        return apply_og_mode(base_rules, plus=False)
+
+    return base_rules

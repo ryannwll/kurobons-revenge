@@ -1,0 +1,128 @@
+{
+    "activeFile": "w2-6.tmx",
+    "expandedProjectPaths": [
+    ],
+    "fileStates": {
+        "/Users/mac/Documents/world1.tsx": {
+            "scaleInDock": 1,
+            "scaleInEditor": 1
+        },
+        "generaltiles-bomb03.tsx": {
+            "scaleInDock": 1.1354,
+            "scaleInEditor": 1
+        },
+        "softblock-world1.tsx": {
+            "scaleInDock": 1.3155,
+            "scaleInEditor": 1
+        },
+        "w1-1.tmx": {
+            "scale": 2.6810096153846152,
+            "selectedLayer": 3,
+            "viewCenter": {
+                "x": 128.3098717833767,
+                "y": 104.25177082399355
+            }
+        },
+        "w1-2.tmx": {
+            "scale": 1.53,
+            "selectedLayer": 2,
+            "viewCenter": {
+                "x": 46.405228758169926,
+                "y": 120.58823529411764
+            }
+        },
+        "w1-3.tmx": {
+            "scale": 2.68,
+            "selectedLayer": 0,
+            "viewCenter": {
+                "x": 141.41791044776116,
+                "y": 112.49999999999999
+            }
+        },
+        "w1-4.tmx": {
+            "scale": 1.67,
+            "selectedLayer": 4,
+            "viewCenter": {
+                "x": 241.3173652694611,
+                "y": 150.5988023952096
+            }
+        },
+        "w1-5.tmx": {
+            "scale": 2.99,
+            "selectedLayer": 2,
+            "viewCenter": {
+                "x": 125.75250836120401,
+                "y": 98.16053511705685
+            }
+        },
+        "w1-6.tmx": {
+            "scale": 2.5192,
+            "selectedLayer": 2,
+            "viewCenter": {
+                "x": 114.32200698634486,
+                "y": 101.02413464591935
+            }
+        },
+        "w2-6.tmx": {
+            "scale": 2.6810096153846152,
+            "selectedLayer": 2,
+            "viewCenter": {
+                "x": 88.02653994440956,
+                "y": 104.25177082399355
+            }
+        },
+        "wordl1-kr.tmx": {
+            "scale": 2.0251,
+            "selectedLayer": 3,
+            "viewCenter": {
+                "x": 108.14280776257964,
+                "y": 79.74914819021284
+            }
+        },
+        "world1-base.tsx": {
+            "scaleInDock": 1.0449,
+            "scaleInEditor": 1
+        },
+        "world1-base2.tsx": {
+            "scaleInDock": 1,
+            "scaleInEditor": 1
+        }
+    },
+    "last.exportedFilePath": "/Users/mac/Documents/VScode/Kurobon's Revenge/kurobons-revenge/assets/maps",
+    "last.externalTilesetPath": "/Users/mac/Documents/VScode/Kurobon's Revenge/kurobons-revenge/assets/maps",
+    "last.imagePath": "/Users/mac/Documents/VScode/Kurobon's Revenge/kurobons-revenge/assets/sprites",
+    "map.height": 13,
+    "map.lastUsedExportFilter": "Arquivos de mapa JSON (*.tmj *.json)",
+    "map.lastUsedFormat": "tmx",
+    "map.tileHeight": 16,
+    "map.tileWidth": 16,
+    "map.width": 11,
+    "openFiles": [
+        "world1-base.tsx",
+        "world1-base2.tsx",
+        "generaltiles-bomb03.tsx",
+        "w1-6.tmx",
+        "w2-6.tmx"
+    ],
+    "project": "kurobons-revenge-maps.tiled-project",
+    "recentFiles": [
+        "world1-base.tsx",
+        "world1-base2.tsx",
+        "generaltiles-bomb03.tsx",
+        "w1-6.tmx",
+        "w2-6.tmx",
+        "w1-5.tmx",
+        "w1-4.tmx",
+        "w1-3.tmx",
+        "w1-2.tmx",
+        "w1-1.tmx",
+        "wordl1-kr.tmx",
+        "softblock-world1.tsx"
+    ],
+    "tileset.lastUsedFilter": "Ficheiros de conjunto de tiles Tiled (*.tsx *.xml)",
+    "tileset.lastUsedFormat": "tsx",
+    "tileset.tileSize": {
+        "height": 16,
+        "width": 16
+    }
+}
