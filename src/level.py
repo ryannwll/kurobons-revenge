@@ -527,13 +527,20 @@ class Level:
                 "door.png",
                 "porta.png",
             ]
-            door_size = (
-                int(TILE_SIZE * DOOR_WIDTH_TILES),
-                int(TILE_SIZE * DOOR_HEIGHT_TILES),
-            )
+            door_height = int(TILE_SIZE * DOOR_HEIGHT_TILES)
+            door_width = int(TILE_SIZE * DOOR_WIDTH_TILES)
             for name in door_names:
                 found = self._find_file_ci(world_dirs, name)
                 if found is not None:
+                    raw_sheet = pygame.image.load(str(found)).convert_alpha()
+                    sw, sh = raw_sheet.get_size()
+                    frame_w = max(1, sw // 5)
+                    frame_h = max(1, sh)
+                    # Mantém proporção real do frame sem esticar excessivamente na largura
+                    ratio = frame_w / frame_h
+                    scaled_h = door_height
+                    scaled_w = max(TILE_SIZE, min(door_width, int(round(scaled_h * ratio))))
+                    door_size = (scaled_w, scaled_h)
                     frames = self._load_strip_frames(found, frame_count=5, target_size=door_size)
                     if frames:
                         return frames
@@ -592,8 +599,9 @@ class Level:
         cfg = SUBROOM_CONFIGS.get(kind)
         target_room = cfg.room_id if cfg else f"subroom_{kind}"
         unlock_rule = cfg.unlock_rule if cfg else "clear_enemies"
-        door_w = int(TILE_SIZE * DOOR_WIDTH_TILES)
-        door_h = int(TILE_SIZE * DOOR_HEIGHT_TILES)
+        first_frame = prop.frames[0] if prop.frames else None
+        door_w = first_frame.get_width() if first_frame else int(TILE_SIZE * DOOR_WIDTH_TILES)
+        door_h = first_frame.get_height() if first_frame else int(TILE_SIZE * DOOR_HEIGHT_TILES)
         center_x = col * TILE_SIZE + (TILE_SIZE // 2) + prop.offset_x
         top_y = row * TILE_SIZE + prop.offset_y
         rect = pygame.Rect(center_x - door_w // 2, top_y, door_w, door_h)
@@ -774,7 +782,7 @@ class Level:
 
         def is_exit_layer(name: str) -> bool:
             n = name.lower()
-            return any(k in n for k in ("exit", "saida", "saída"))
+            return any(k in n for k in ("exit", "saida", "saída", "return", "voltar", "portal"))
 
         for layer_name, raw_grid in tile_layers.items():
             soft = is_soft_layer(layer_name)
@@ -857,7 +865,7 @@ class Level:
                     self.enemy_spawns.append((col, row))
             elif "save" in obj_name:
                 self.save_spot = (col, row)
-            elif "exit" in obj_name or "saida" in obj_name or "saída" in obj_name:
+            elif any(k in label for k in ("exit", "saida", "saída", "return", "voltar", "portal")):
                 if self.is_subroom:
                     self.subroom_exit = (col, row)
                 else:
@@ -1066,8 +1074,16 @@ class Level:
             for c in range(self.cols):
                 val = self.grid[r][c]
                 if val not in (TILE_FLOOR, TILE_HARD_WALL, TILE_SOFT_BLOCK):
+                    self.subroom_exit = (c, r)
                     return pygame.Rect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE)
-        return None
+        # Fallback final para sub-salas sem objeto/tile de saída marcado no Tiled:
+        # borda inferior centralizada para nunca prender o jogador na sala.
+        fallback_col = max(1, min(self.cols - 2, self.cols // 2))
+        fallback_row = max(1, self.rows - 2)
+        self.subroom_exit = (fallback_col, fallback_row)
+        return pygame.Rect(
+            fallback_col * TILE_SIZE, fallback_row * TILE_SIZE, TILE_SIZE, TILE_SIZE
+        )
 
     def _resolve_subroom_tmj(self, room_id: str) -> Path | None:
         base_dir = Path(__file__).resolve().parent.parent

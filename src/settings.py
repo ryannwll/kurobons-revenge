@@ -14,7 +14,7 @@ WIDTH: int = COLS * TILE_SIZE
 HEIGHT: int = GAME_HEIGHT + HUD_HEIGHT
 
 FPS: int = 60
-TITLE: str = "Kurobon's Revenge - Alpha 1.1"
+TITLE: str = "Kurobon's Revenge - Alpha 1.2"
 
 # ---------------------------------------------------------------------------
 # Identificadores de Células da Arena
