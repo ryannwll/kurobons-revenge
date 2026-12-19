@@ -7,6 +7,10 @@ import pygame
 
 from src.settings import TILE_SIZE
 
+# Altura do aliado em tiles (o jogador é desenhado com ~1.2 tile de altura).
+# Aumente/diminua este valor para ajustar o tamanho dos aliados.
+ALLY_HEIGHT_TILES = 1.40
+
 
 @dataclass
 class AllyDefinition:
@@ -30,12 +34,17 @@ class AllyTracker:
 
     rescued_ids: set[str] = field(default_factory=set)
     definitions: dict[str, AllyDefinition] = field(default_factory=dict)
+    pending_by_stage: dict[str, set[str]] = field(default_factory=dict)
 
     def register(self, definition: AllyDefinition) -> None:
         self.definitions[definition.ally_id] = definition
 
     def is_rescued(self, ally_id: str) -> bool:
         return ally_id in self.rescued_ids
+
+    def is_staged(self, ally_id: str) -> bool:
+        """True se o aliado foi resgatado nesta fase, mas ainda não confirmado."""
+        return any(ally_id in bucket for bucket in self.pending_by_stage.values())
 
     def mark_rescued(self, ally_id: str) -> bool:
         """Marca como resgatado. Retorna True apenas se foi a primeira vez."""
@@ -51,8 +60,6 @@ class AllyTracker:
     @property
     def total_count(self) -> int:
         return len(self.definitions)
-
-    pending_by_stage: dict[str, set[str]] = field(default_factory=dict)
 
     def stage_rescue(self, stage_code: str, ally_id: str) -> bool:
         """Registra resgate pendente da fase atual (só vira definitivo ao concluir a fase)."""
@@ -126,6 +133,21 @@ def create_default_ally_tracker() -> AllyTracker:
     return tracker
 
 
+def _fit_sprite(frame: pygame.Surface, size: int) -> pygame.Surface:
+    """Recorta o espaço transparente, escala mantendo a proporção até caber em size x size
+    e devolve um canvas size x size com o personagem centralizado e alinhado pelos pés."""
+    bbox = frame.get_bounding_rect()
+    if bbox.width > 0 and bbox.height > 0:
+        frame = frame.subsurface(bbox).copy()
+    fw, fh = frame.get_size()
+    scale = size / max(fw, fh)
+    new_size = (max(1, round(fw * scale)), max(1, round(fh * scale)))
+    scaled = pygame.transform.scale(frame, new_size)
+    canvas = pygame.Surface((size, size), pygame.SRCALPHA)
+    canvas.blit(scaled, ((size - new_size[0]) // 2, size - new_size[1]))
+    return canvas
+
+
 def load_ally_skin_sprite(skin_name: str = "red", tile_size: int = TILE_SIZE) -> pygame.Surface | None:
     """Carrega o frame idle da skin em assets/sprites/skins/<skin>_sheet.png."""
     base_dir = Path(__file__).resolve().parent.parent
@@ -145,14 +167,20 @@ def load_ally_skin_sprite(skin_name: str = "red", tile_size: int = TILE_SIZE) ->
     if w <= 0 or h <= 0:
         return None
 
+    # Detecta o tamanho do frame: faixa horizontal de frames quadrados (w múltiplo de h)
+    # ou, senão, tenta tamanhos comuns.
     frame_size = min(w, h)
-    for candidate_size in (32, 24, 16):
-        if w >= candidate_size and h >= candidate_size and w % candidate_size == 0:
-            frame_size = candidate_size
-            break
+    if w > h and w % h == 0:
+        frame_size = h
+    else:
+        for candidate_size in (32, 24, 16):
+            if w >= candidate_size and h >= candidate_size and w % candidate_size == 0:
+                frame_size = candidate_size
+                break
 
     frame = sheet.subsurface(pygame.Rect(0, 0, frame_size, min(frame_size, h))).copy()
-    return pygame.transform.scale(frame, (tile_size, tile_size))
+
+    return _fit_sprite(frame, tile_size)
 
 
 class AllyEntity:
@@ -161,8 +189,18 @@ class AllyEntity:
     def __init__(self, definition: AllyDefinition, fallback_sprite: pygame.Surface | None = None) -> None:
         self.definition = definition
         self.rescued: bool = False
-        loaded = load_ally_skin_sprite(definition.skin_name, TILE_SIZE)
-        self.sprite: pygame.Surface | None = loaded if loaded is not None else fallback_sprite
+
+        # Tamanho fixo e proporcional ao jogador (ALLY_HEIGHT_TILES), independente do sprite de origem.
+        self.draw_size: int = int(TILE_SIZE * ALLY_HEIGHT_TILES)
+
+        loaded = load_ally_skin_sprite(definition.skin_name, self.draw_size)
+        if loaded is None and fallback_sprite is not None:
+            loaded = _fit_sprite(fallback_sprite, self.draw_size)
+            origem = "sprite do jogador (fallback)"
+        else:
+            origem = "sheet da skin"
+        self.sprite: pygame.Surface | None = loaded
+        print(f"[ALLY] sprite via {origem}, desenhado com {self.draw_size}px (TILE_SIZE={TILE_SIZE})")
 
     @property
     def rect(self) -> pygame.Rect:
@@ -201,10 +239,11 @@ class AllyEntity:
     def draw(self, surface: pygame.Surface) -> None:
         ally_rect = self.rect
         if self.sprite is not None:
-            draw_surf = pygame.transform.scale(self.sprite.copy(), (TILE_SIZE, TILE_SIZE))
+            draw_surf = self.sprite.copy()
             if self.rescued:
                 draw_surf.fill((170, 255, 190, 255), special_flags=pygame.BLEND_RGBA_MULT)
-            surface.blit(draw_surf, ally_rect.topleft)
+            pos = draw_surf.get_rect(midbottom=ally_rect.midbottom)
+            surface.blit(draw_surf, pos)
         else:
             color = (90, 230, 140) if self.rescued else (120, 200, 255)
             pygame.draw.rect(surface, color, ally_rect.inflate(-8, -8), border_radius=6)

@@ -72,6 +72,15 @@ STAGE_PROP_SPECS: dict[str, list[tuple[str, int | str, int | str, int, int]]] = 
 }
 
 
+# Posição fixa (coluna, linha) onde o jogador reaparece ao sair da sub-sala, por tipo de porta.
+# Contagem começa em 0 (igual ao Tiled). Deixe vazio para usar a busca automática.
+# Exemplo: {"door_item": (7, 3), "door_save": (15, 3)}
+SUBROOM_RETURN_CELLS: dict[str, tuple[int, int]] = {
+    "door_item": (7, 3),   # fase 1-3
+    "door_save": (15, 3),  # fase 1-4
+}
+
+
 @dataclass(frozen=True)
 class SubroomConfig:
     room_id: str
@@ -144,8 +153,18 @@ class SubroomDoor:
     def can_enter(self, player_rect: pygame.Rect, pressing_up: bool) -> bool:
         if self.state != "open" or not pressing_up:
             return False
-        trigger_rect = self.rect.inflate(16, int(TILE_SIZE * 0.75))
-        return player_rect.colliderect(trigger_rect)
+        # Só entra se o jogador estiver bem NA FRENTE da porta (metade central da largura)
+        # e encostado nela por baixo; passar na diagonal/perto não dispara a entrada.
+        trigger_rect = pygame.Rect(
+            self.rect.x + self.rect.width // 4,
+            self.rect.bottom - 6,
+            max(8, self.rect.width // 2),
+            TILE_SIZE // 2 + 6,
+        )
+        return trigger_rect.collidepoint(player_rect.centerx, player_rect.top + 4) or (
+            player_rect.colliderect(trigger_rect)
+            and self.rect.left <= player_rect.centerx <= self.rect.right
+        )
 
 
 def _alternate_critter_kinds(kinds: list[str]) -> list[str]:
@@ -302,6 +321,7 @@ class Level:
 
         self._parent_state: dict[str, object] | None = None
         self._return_pos: tuple[int, int] | None = None
+        self._subroom_exit_armed: bool = False
 
         self._load_exit_sprite()
 
@@ -376,7 +396,7 @@ class Level:
         player_rect: pygame.Rect,
         pressing_up: bool,
     ) -> SubroomDoor | None:
-        if not pressing_up:
+        if not pressing_up or self.is_subroom:
             return None
         for door in self.subroom_doors:
             if door.can_enter(player_rect, pressing_up):
@@ -745,6 +765,10 @@ class Level:
         self.grid = [[TILE_FLOOR for _ in range(self.cols)] for _ in range(self.rows)]
 
         tile_layers: dict[str, list[list[int]]] = loaded["tile_layers"]
+        self._last_layer_names = list(tile_layers.keys())
+        self._last_objects = [
+            (o.get("name", ""), o.get("type", ""), o.get("x"), o.get("y")) for o in loaded["objects"]
+        ]
         tiles_by_gid: dict[int, pygame.Surface] = loaded["tiles_by_gid"]
 
         self.tiled_base_surface = pygame.Surface(
@@ -1054,6 +1078,9 @@ class Level:
                 self.exit_revealed = True
 
     def get_exit_rect(self) -> pygame.Rect | None:
+        # Dentro da sub-sala a saída da fase pai não vale (evita "vencer" a fase de dentro dela)
+        if self.is_subroom:
+            return None
         if not self.exit_revealed or self.exit_pos is None:
             return None
         col, row = self.exit_pos
@@ -1084,6 +1111,19 @@ class Level:
         return pygame.Rect(
             fallback_col * TILE_SIZE, fallback_row * TILE_SIZE, TILE_SIZE, TILE_SIZE
         )
+
+    def should_exit_subroom(self, player_rect: pygame.Rect) -> bool:
+        """Só permite sair depois que o jogador saiu de cima da saída ao menos uma vez."""
+        if not self.is_subroom:
+            return False
+        exit_rect = self.get_subroom_exit_rect()
+        if exit_rect is None:
+            return False
+        touching = exit_rect.colliderect(player_rect.inflate(14, 14))
+        if not touching:
+            self._subroom_exit_armed = True
+            return False
+        return self._subroom_exit_armed
 
     def _resolve_subroom_tmj(self, room_id: str) -> Path | None:
         base_dir = Path(__file__).resolve().parent.parent
@@ -1126,6 +1166,46 @@ class Level:
             "tiled_soft_surfaces": dict(self.tiled_soft_surfaces),
         }
 
+    def _find_return_cell(self, door: SubroomDoor) -> tuple[int, int]:
+        """Acha a célula livre mais próxima ABAIXO da porta para o jogador reaparecer.
+
+        Prefere uma célula de piso em área aberta (piso também nos lados e embaixo), para não
+        reaparecer dentro da alcova da porta (onde ficava preso). Funciona sobre a grade da fase pai.
+        """
+
+        def is_floor(c: int, r: int) -> bool:
+            return 0 <= r < self.rows and 0 <= c < self.cols and self.grid[r][c] == TILE_FLOOR
+
+        manual = SUBROOM_RETURN_CELLS.get(door.kind)
+        if manual is not None:
+            if is_floor(*manual):
+                return manual
+            print(f"[AVISO] SUBROOM_RETURN_CELLS[{door.kind}]={manual} não é piso livre; usando busca automática.")
+
+        offsets = (0, -1, 1, -2, 2)
+
+        # 1ª tentativa: piso em área aberta
+        for r in range(door.row + 1, self.rows - 1):
+            for dc in offsets:
+                c = door.col + dc
+                if (
+                    is_floor(c, r)
+                    and is_floor(c - 1, r)
+                    and is_floor(c + 1, r)
+                    and is_floor(c, r + 1)
+                ):
+                    return c, r
+
+        # 2ª tentativa: qualquer piso abaixo da porta
+        for r in range(door.row + 1, self.rows - 1):
+            for dc in offsets:
+                c = door.col + dc
+                if is_floor(c, r):
+                    return c, r
+
+        # Último recurso: spawn do jogador na fase pai
+        return self.player_spawn
+
     def enter_subroom(self, room_id: str, player, door: SubroomDoor) -> bool:
         if self.is_subroom:
             return False
@@ -1135,12 +1215,14 @@ class Level:
             return False
 
         self._parent_state = self._snapshot_state()
-        self._return_pos = (
-            door.col * TILE_SIZE,
-            min((self.rows - 2) * TILE_SIZE, (door.row + 1) * TILE_SIZE),
-        )
+        ret_col, ret_row = self._find_return_cell(door)
+        print(f"[SUBROOM] porta {door.kind} em ({door.col}, {door.row}) -> retorno em ({ret_col}, {ret_row})")
+        self._return_pos = (ret_col * TILE_SIZE, ret_row * TILE_SIZE)
         self.is_subroom = True
         self.subroom_exit = None
+        self.exit_pos = None
+        self.exit_revealed = False
+        self._subroom_exit_armed = False
         self.cage_pos = None
         self.cage_broken = False
         self.rescue_saved = False
@@ -1150,7 +1232,16 @@ class Level:
             name=room_id,
             tmj_path=str(tmj_path),
         )
-        self._load_tiled_stage(sub_stage, tmj_path)
+        try:
+            self._load_tiled_stage(sub_stage, tmj_path)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[ERRO] Falha ao carregar sub-sala {room_id}: {exc}")
+            parent = self._parent_state
+            if parent is not None:
+                for key, value in parent.items():
+                    setattr(self, key, value)
+            self._parent_state = None
+            return False
 
         if room_id == "subroom1-4":
             self.player_spawn = (6, 7)
@@ -1160,7 +1251,24 @@ class Level:
             if 0 <= ar < self.rows and 0 <= ac < self.cols:
                 self.grid[ar][ac] = TILE_FLOOR
 
+        # Garante que o spawn do jogador e a saída da sub-sala sejam piso livre (evita softlock)
         spawn_col, spawn_row = self.player_spawn
+        if 0 <= spawn_row < self.rows and 0 <= spawn_col < self.cols:
+            self.grid[spawn_row][spawn_col] = TILE_FLOOR
+
+        exit_rect = self.get_subroom_exit_rect()
+        if exit_rect is not None:
+            ec, er = exit_rect.x // TILE_SIZE, exit_rect.y // TILE_SIZE
+            if 0 <= er < self.rows and 0 <= ec < self.cols:
+                self.grid[er][ec] = TILE_FLOOR
+
+        print(
+            f"[SUBROOM] {room_id}: mapa {self.cols}x{self.rows}, spawn={self.player_spawn}, "
+            f"saida={self.subroom_exit}"
+        )
+        print(f"[SUBROOM] camadas de tiles: {getattr(self, '_last_layer_names', [])}")
+        print(f"[SUBROOM] objetos (nome, tipo, x, y): {getattr(self, '_last_objects', [])}")
+        print(f"[SUBROOM] retângulo de saída: {self.get_subroom_exit_rect()}")
         player.rect.topleft = (spawn_col * TILE_SIZE, spawn_row * TILE_SIZE)
         player.x = float(player.rect.x)
         player.y = float(player.rect.y)
@@ -1183,6 +1291,7 @@ class Level:
         player.x = float(player.rect.x)
         player.y = float(player.rect.y)
         self._parent_state = None
+        self._subroom_exit_armed = False
         return True
 
     def update(self, enemies_alive: int | None = None) -> None:

@@ -10,7 +10,7 @@ from src.difficulty import DIFFICULTY_PRESETS, GameRules, apply_og_mode
 from src.enemy import Enemy, EnemyProjectile, build_stage_enemies
 from src.hud import HUD
 from src.level import Level
-from src.ally import AllyEntity, AllyTracker, create_default_ally_tracker
+from src.ally import AllyEntity, AllyTracker, DEFAULT_ALLIES, create_default_ally_tracker
 from src.louies import get_next_louie_variant
 from src.pause import PauseOverlay
 from src.player import Player
@@ -35,6 +35,8 @@ from src.stages import WORLD_1_STAGES
 STAGE_TIME_LIMIT_SEC = 360
 BOSS_TIME_LIMIT_SEC = 480
 DOUBLE_TAP_WINDOW_MS = 450
+FADE_OUT_MS = 280
+FADE_IN_MS = 280
 DIFFICULTY_KEYS = [
     "normal",
     "hard",
@@ -450,6 +452,8 @@ def main() -> None:
     boss_frames, boss_passive_frames = _load_boss_sprite_frames(boss_size)
 
     game_surface = pygame.Surface((WIDTH, GAME_HEIGHT))
+    fade_surface = pygame.Surface((WIDTH, HEIGHT))
+    fade_surface.fill((0, 0, 0))
     hud = HUD()
     pause_overlay = PauseOverlay(scale=2)
     banner_font = pygame.font.SysFont("consolas", 16, bold=True)
@@ -473,6 +477,7 @@ def main() -> None:
 
         session = GameSession(rules=rules, mode=selected_mode, start_stage=start_stage)
         ally_tracker = create_default_ally_tracker()
+        active_ally: AllyEntity | None = None
         pause_overlay.resume()
 
         level, enemies, initial_powerups = _build_level_and_enemies(
@@ -486,6 +491,8 @@ def main() -> None:
 
         last_bomb_tap_ms = 0
         last_bomb_cell: tuple[int, int] | None = None
+        door_enter_locked = False
+        transition: dict | None = None
 
         prev_ms = pygame.time.get_ticks()
         in_match = True
@@ -541,6 +548,7 @@ def main() -> None:
                         session.stage_index = start_stage
                         session.endless_level = start_stage + 1
                         ally_tracker = create_default_ally_tracker()
+                        active_ally = None
                         session.good_ending_allies = 0
                         level, enemies = _load_stage_into(
                             session,
@@ -553,6 +561,8 @@ def main() -> None:
                         )
                         last_bomb_tap_ms = 0
                         last_bomb_cell = None
+                        door_enter_locked = False
+                        transition = None
                     elif not pause_overlay.paused:
                         if event.key == pygame.K_z and not player.is_busy:
                             if not player.try_power_glove_action(bombs, level):
@@ -584,6 +594,10 @@ def main() -> None:
                                     player.idle_ms = 0
                                     last_bomb_tap_ms = now
                                     last_bomb_cell = (col, row)
+                        elif event.key == pygame.K_e and level.is_subroom:
+                            # Saída manual da sub-sala (com fade, não depende do marcador)
+                            if transition is None:
+                                transition = {"kind": "exit", "start": now, "swapped": False}
                         elif event.key == pygame.K_x and not player.is_busy and player.has_remote:
                             for bomb in bombs:
                                 if (
@@ -632,62 +646,97 @@ def main() -> None:
                 pause_overlay.update()
             else:
                 level.update(enemies_alive=len(enemies))
-                player.handle_input(level.grid, bombs, dt_ms=dt_ms, level=level)
+                if transition is None:
+                    player.handle_input(level.grid, bombs, dt_ms=dt_ms, level=level)
                 player.update(dt_ms=dt_ms)
 
+                # --- Entrada na sub-sala: só dispara a transição (fade) ---
                 keys = pygame.key.get_pressed()
                 pressing_up = bool(keys[pygame.K_UP] or keys[pygame.K_w])
-                enter_door = level.get_enterable_subroom_door(player.rect, pressing_up)
-                if enter_door is not None and not player.is_busy:
-                    reward_spec = level.get_subroom_reward_spec(enter_door)
-                    room_id = str(reward_spec["room_id"])
-                    if not enter_door.visited:
-                        enter_door.visited = True
-                        session.visited_subrooms.add(room_id)
-                        session.score += int(reward_spec["score_bonus"])
-                        if reward_spec["checkpoint"]:
-                            session.checkpoint_room = room_id
+                if not pressing_up:
+                    door_enter_locked = False
 
-                    entered = level.enter_subroom(room_id, player, enter_door)
-                    if entered:
-                        session.subroom_banner_text = (
-                            f"{room_id} | item={reward_spec['grants_item']} | "
-                            f"chk={reward_spec['checkpoint']} | +{reward_spec['score_bonus']}"
-                        )
-                        session.subroom_banner_until = now + 2600
+                if (
+                    transition is None
+                    and not door_enter_locked
+                    and not level.is_subroom
+                    and not player.is_busy
+                ):
+                    enter_door = level.get_enterable_subroom_door(player.rect, pressing_up)
+                    if enter_door is not None:
+                        transition = {
+                            "kind": "enter",
+                            "door": enter_door,
+                            "start": now,
+                            "swapped": False,
+                        }
 
-                # Resgate automático do aliado na sub-sala (sem diálogo; efetivado ao passar de fase)
-                if level.is_subroom and not level.rescue_saved:
-                    ally_pos = level.get_ally_pos()
-                    if ally_pos is not None:
-                        ac, ar = ally_pos
-                        ally_rect = pygame.Rect(
-                            ac * TILE_SIZE, ar * TILE_SIZE, TILE_SIZE, TILE_SIZE
-                        )
-                        if player.rect.inflate(18, 18).colliderect(ally_rect):
-                            level.rescue_saved = True
-                            level.cage_broken = True
-                            parent_stage = (
-                                (level._parent_state or {}).get("stage_code", "1-4")
-                                if hasattr(level, "_parent_state")
-                                else "1-4"
-                            )
-                            ally_id = f"ally_{str(parent_stage).replace('-', '_')}"
-                            if ally_tracker.stage_rescue(str(parent_stage), ally_id):
-                                session.score += 1500
-                                player.max_bombs += 1
+                # Resgate automático do aliado na sub-sala (usando AllyEntity real; efetivado ao passar de fase)
+                if level.is_subroom and active_ally is not None and not active_ally.rescued:
+                    parent_stage = (
+                        (level._parent_state or {}).get("stage_code", "1-4")
+                        if hasattr(level, "_parent_state")
+                        else "1-4"
+                    )
+                    if active_ally.check_and_rescue(
+                        player, session, ally_tracker, now, stage_code=str(parent_stage)
+                    ):
+                        level.rescue_saved = True
+                        level.cage_broken = True
+
+                # --- Saída da sub-sala: dispara a transição ---
+                if transition is None and level.is_subroom and level.should_exit_subroom(player.rect):
+                    print("[SUBROOM] saindo pelo marcador de saída")
+                    transition = {"kind": "exit", "start": now, "swapped": False}
+
+                # --- Processa a transição (a troca de sala acontece no meio do fade) ---
+                if transition is not None:
+                    t_elapsed = now - transition["start"]
+                    if not transition["swapped"] and t_elapsed >= FADE_OUT_MS:
+                        transition["swapped"] = True
+                        if transition["kind"] == "enter":
+                            door = transition["door"]
+                            reward_spec = level.get_subroom_reward_spec(door)
+                            room_id = str(reward_spec["room_id"])
+                            entered = level.enter_subroom(room_id, player, door)
+                            if entered:
+                                if not door.visited:
+                                    door.visited = True
+                                    session.visited_subrooms.add(room_id)
+                                    session.score += int(reward_spec["score_bonus"])
+                                    if reward_spec["checkpoint"]:
+                                        session.checkpoint_room = room_id
+
+                                ally_def = DEFAULT_ALLIES.get(room_id)
+                                if ally_def is not None:
+                                    active_ally = AllyEntity(
+                                        ally_def, fallback_sprite=getattr(player, "image", None)
+                                    )
+                                    active_ally.rescued = ally_tracker.is_rescued(
+                                        ally_def.ally_id
+                                    ) or ally_tracker.is_staged(ally_def.ally_id)
+                                    level.rescue_saved = active_ally.rescued
+                                else:
+                                    active_ally = None
+
                                 session.subroom_banner_text = (
-                                    "ALIADO RESGATADO! +1 BOMBA (CONTA AO PASSAR DE FASE)"
+                                    f"{room_id} | item={reward_spec['grants_item']} | "
+                                    f"chk={reward_spec['checkpoint']} | +{reward_spec['score_bonus']}"
                                 )
-                                session.subroom_banner_until = now + 3500
+                                session.subroom_banner_until = now + 2600
+                            else:
+                                door_enter_locked = True
+                                transition = None
+                        else:
+                            ok = level.exit_subroom(player)
+                            print(f"[SUBROOM] exit_subroom={ok}")
+                            active_ally = None
+                            session.subroom_banner_text = ""
+                            session.subroom_banner_until = 0
+                            door_enter_locked = True  # só reentra depois de soltar o ↑
 
-                # Saída da sub-sala (encostar no exit ou apertar E/UP perto da saída)
-                if level.is_subroom and not player.is_busy:
-                    subroom_exit_rect = level.get_subroom_exit_rect()
-                    if subroom_exit_rect and subroom_exit_rect.colliderect(player.rect.inflate(14, 14)):
-                        level.exit_subroom(player)
-                        session.subroom_banner_text = ""
-                        session.subroom_banner_until = 0
+                    if transition is not None and t_elapsed >= FADE_OUT_MS + FADE_IN_MS:
+                        transition = None
 
                 if (
                     player.skull_curse == "auto_bomb"
@@ -718,21 +767,25 @@ def main() -> None:
 
                 player.check_explosion_collision(bombs)
 
+                # Dentro da sub-sala, inimigos/boss/projéteis da fase pai ficam congelados e inofensivos
+                freeze_actors = time_stopped or level.is_subroom
+
                 for enemy in enemies:
-                    if not time_stopped:
+                    if not freeze_actors:
                         enemy.update(
                             level.grid,
                             bombs,
                             player=player,
                             projectiles=session.enemy_projectiles,
                         )
-                    enemy.check_explosion_collision(bombs)
-                    if enemy.alive and not player.is_busy and player.rect.colliderect(enemy.rect):
-                        player.take_damage()
+                    if not level.is_subroom:
+                        enemy.check_explosion_collision(bombs)
+                        if enemy.alive and not player.is_busy and player.rect.colliderect(enemy.rect):
+                            player.take_damage()
 
                 enemies = [e for e in enemies if e.alive]
 
-                if session.boss is not None and session.boss.alive:
+                if session.boss is not None and session.boss.alive and not level.is_subroom:
                     if not time_stopped:
                         session.boss.update(
                             _get_arena_rect(level),
@@ -751,7 +804,7 @@ def main() -> None:
                         player.take_damage()
 
                 for proj in session.enemy_projectiles:
-                    if not proj.active:
+                    if not proj.active or level.is_subroom:
                         continue
                     if not time_stopped:
                         proj.update(level.grid)
@@ -764,6 +817,7 @@ def main() -> None:
                 if not player.alive:
                     ally_tracker.discard_stage_rescues(level.stage_code)
                     session.good_ending_allies = ally_tracker.good_ending_allies
+                    active_ally = None
                     if rules.reset_run_on_death or player.lives <= 0:
                         in_match = False
                     else:
@@ -778,11 +832,14 @@ def main() -> None:
                         )
                         last_bomb_tap_ms = 0
                         last_bomb_cell = None
+                        door_enter_locked = False
+                        transition = None
 
                 if in_match:
                     if player.victory_finished:
                         ally_tracker.commit_stage_rescues(level.stage_code)
                         session.good_ending_allies = ally_tracker.good_ending_allies
+                        active_ally = None
                         if session.item_test:
                             level, enemies = _load_stage_into(
                                 session,
@@ -823,6 +880,8 @@ def main() -> None:
                             )
                             last_bomb_tap_ms = 0
                             last_bomb_cell = None
+                        door_enter_locked = False
+                        transition = None
                     elif not player.is_busy and not session.item_test:
                         if level.is_boss or level.stage_code == "1-6":
                             boss_alive = (
@@ -859,35 +918,23 @@ def main() -> None:
             if level.is_subroom:
                 exit_rect_draw = level.get_subroom_exit_rect()
                 if exit_rect_draw is not None:
-                    pygame.draw.rect(world_surface, (70, 210, 255), exit_rect_draw.inflate(-6, -6), width=2, border_radius=4)
-                ally_pos = level.get_ally_pos()
-                if ally_pos is not None:
-                    ac, ar = ally_pos
-                    ally_rect = pygame.Rect(
-                        ac * TILE_SIZE, ar * TILE_SIZE, TILE_SIZE, TILE_SIZE
+                    pygame.draw.rect(
+                        world_surface,
+                        (70, 210, 255),
+                        exit_rect_draw.inflate(-6, -6),
+                        width=2,
+                        border_radius=4,
                     )
-                    ally_frame = getattr(player, "image", None)
-                    if ally_frame is not None:
-                        tinted_ally = pygame.transform.scale(
-                            ally_frame.copy(), (TILE_SIZE, TILE_SIZE)
-                        )
-                        if level.rescue_saved:
-                            tinted_ally.fill(
-                                (170, 255, 190, 255), special_flags=pygame.BLEND_RGBA_MULT
-                            )
-                        world_surface.blit(tinted_ally, ally_rect.topleft)
-                    else:
-                        color = (90, 230, 140) if level.rescue_saved else (120, 200, 255)
-                        pygame.draw.rect(
-                            world_surface, color, ally_rect.inflate(-8, -8), border_radius=6
-                        )
+                if active_ally is not None:
+                    active_ally.draw(world_surface)
 
-            for enemy in enemies:
-                enemy.draw(world_surface)
-            if session.boss is not None and session.boss.alive:
-                session.boss.draw(world_surface)
-            for proj in session.enemy_projectiles:
-                proj.draw(world_surface)
+            if not level.is_subroom:
+                for enemy in enemies:
+                    enemy.draw(world_surface)
+                if session.boss is not None and session.boss.alive:
+                    session.boss.draw(world_surface)
+                for proj in session.enemy_projectiles:
+                    proj.draw(world_surface)
 
             if hasattr(level, "draw_foreground"):
                 level.draw_foreground(world_surface)
@@ -917,6 +964,15 @@ def main() -> None:
                 pygame.draw.rect(screen, (18, 22, 32), bg_rect, border_radius=4)
                 pygame.draw.rect(screen, (255, 220, 80), bg_rect, width=1, border_radius=4)
                 screen.blit(banner_surf, banner_surf.get_rect(center=bg_rect.center))
+
+            if transition is not None:
+                f_elapsed = now - transition["start"]
+                if f_elapsed < FADE_OUT_MS:
+                    fade_alpha = int(255 * f_elapsed / FADE_OUT_MS)
+                else:
+                    fade_alpha = int(255 * max(0.0, 1.0 - (f_elapsed - FADE_OUT_MS) / FADE_IN_MS))
+                fade_surface.set_alpha(max(0, min(255, fade_alpha)))
+                screen.blit(fade_surface, (0, 0))
 
             pause_overlay.draw(screen)
 
