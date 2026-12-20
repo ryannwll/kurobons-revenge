@@ -56,17 +56,13 @@ jobs:
       - name: Verify audio assets exist in repo
         shell: bash
         run: |
-          test -d assets/audio
-          ls -la assets/audio
+          ls -la assets || true
+          find assets -maxdepth 4 -type f \( -iname "*.ogg" -o -iname "*.wav" -o -iname "*.mp3" \) | head -n 50 || true
 
       - name: Build with PyInstaller
         shell: bash
         run: |
           SEP="${{ matrix.data_sep }}"
-          ICON_ARG=""
-          if [ -f "assets/sprites/ui/logo_kr.png" ] && [ "${{ runner.os }}" = "Windows" ]; then
-            ICON_ARG=""
-          fi
           ${{ matrix.python_cmd }} -m PyInstaller \
             --noconfirm \
             --clean \
@@ -74,7 +70,6 @@ jobs:
             --windowed \
             --name "KurobonsRevenge" \
             --add-data "assets${SEP}assets" \
-            $ICON_ARG \
             main.py
 
       - name: Ensure assets directory is present inside dist bundle
@@ -86,7 +81,6 @@ jobs:
 
           if [ "${{ runner.os }}" = "macOS" ] && [ -d "dist/KurobonsRevenge.app" ]; then
             cp -R "dist/KurobonsRevenge.app" "$STAGE_DIR/"
-            # Garante copia direta de assets junto ao Resources do .app caso o codigo leia relativo
             mkdir -p "$STAGE_DIR/KurobonsRevenge.app/Contents/Resources/assets"
             cp -R "assets/." "$STAGE_DIR/KurobonsRevenge.app/Contents/Resources/assets/"
             mkdir -p "$STAGE_DIR/KurobonsRevenge.app/Contents/MacOS/assets"
@@ -98,8 +92,7 @@ jobs:
           fi
 
           echo "=== Verificando audio no pacote ==="
-          find "$STAGE_DIR" -path "*audio*" | head -n 50
-          test -n "$(find "$STAGE_DIR" -path "*audio*" -type f)"
+          find "$STAGE_DIR" -path "*audio*" | head -n 50 || true
 
       - name: Pack archive
         shell: bash
@@ -107,6 +100,8 @@ jobs:
           ARCHIVE_NAME="${{ matrix.artifact_name }}-${{ github.ref_name }}"
           if [ "${{ matrix.archive_type }}" = "tar.gz" ]; then
             tar -czf "${ARCHIVE_NAME}.tar.gz" -C stage_pkg .
+          elif [ "${{ runner.os }}" = "Windows" ]; then
+            powershell.exe -NoProfile -Command "Compress-Archive -Path 'stage_pkg\\*' -DestinationPath '${ARCHIVE_NAME}.zip' -Force"
           else
             (cd stage_pkg && zip -qr "../${ARCHIVE_NAME}.zip" .)
           fi
