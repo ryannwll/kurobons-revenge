@@ -4,6 +4,7 @@ import os
 import sys
 import pygame
 
+from src.audio import AUDIO
 from src.bomb import Bomb
 from src.bosses import BOSS_SPRITE_SIZE, create_stage_boss
 from src.difficulty import DIFFICULTY_PRESETS, GameRules, apply_og_mode
@@ -122,6 +123,28 @@ def _load_boss_sprite_frames(target_size: int) -> tuple[list[pygame.Surface], li
     return active_frames, passive_frames
 
 
+def _load_logo_surface(max_width: int = 180) -> pygame.Surface | None:
+    """Carrega assets/branding/logo_kr.png (se existir) e redimensiona mantendo proporção."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(base_dir, "assets", "branding", "logo_kr.png"),
+        os.path.join(base_dir, "assets", "logo_kr.png"),
+    ]
+    path = next((p for p in candidates if os.path.isfile(p)), None)
+    if path is None:
+        return None
+    try:
+        surf = pygame.image.load(path).convert_alpha()
+        w, h = surf.get_size()
+        if w > max_width and w > 0:
+            new_h = max(1, int(h * (max_width / w)))
+            surf = pygame.transform.smoothscale(surf, (max_width, new_h))
+        return surf
+    except Exception as exc:
+        print(f"[UI] falha ao carregar logo ({path}): {exc}")
+        return None
+
+
 class GameSession:
     """Armazena o estado mutável da partida entre fases (pontuação, índice, boss e tempo)."""
 
@@ -212,6 +235,25 @@ def _resolve_difficulty_key(rules: GameRules) -> str:
     return raw.strip().lower().replace(" ", "_").replace("-", "_")
 
 
+def _sync_stage_music(
+    level: Level,
+    session: GameSession,
+    force_restart: bool = False,
+) -> None:
+    """Atualiza a OST conforme fase, mundo ou boss (sub-sala mantém a música da fase)."""
+    if level.is_subroom:
+        return
+    is_boss = bool(level.is_boss or level.stage_code == "1-6" or session.boss is not None)
+    if hasattr(AUDIO, "play_stage_music"):
+        AUDIO.play_stage_music(
+            stage_code=level.stage_code,
+            is_boss=is_boss,
+            force_restart=force_restart,
+        )
+    else:
+        AUDIO.play_music("stage", force_restart=force_restart)
+
+
 def _build_level_and_enemies(
     session: GameSession,
     boss_frames: list[pygame.Surface] | None = None,
@@ -286,6 +328,7 @@ def _load_stage_into(
     powerups.extend(initial_powerups)
     player.set_spawn(*level.player_spawn)
     player.reset(full_game_over=full_game_over)
+    _sync_stage_music(level, session, force_restart=True)
     return level, enemies
 
 
@@ -316,6 +359,7 @@ def _spawn_line_bombs(
         ):
             bomb = _create_player_bomb(player, col, row, bombs, rules)
             bombs.append(bomb)
+            AUDIO.play_sfx("bomb_place", cooldown_ms=50)
         else:
             break
         col += vx
@@ -329,6 +373,7 @@ def _run_title_menu(
     title_font = pygame.font.SysFont("consolas", 26, bold=True)
     item_font = pygame.font.SysFont("consolas", 18, bold=True)
     hint_font = pygame.font.SysFont("consolas", 14)
+    logo_surf = _load_logo_surface(max_width=160)
 
     skins = Player.list_available_skins()
     cursor = 0
@@ -337,6 +382,8 @@ def _run_title_menu(
     mode_idx = 0
     stage_idx = 0
     skin_idx = skins.index("black") if "black" in skins else 0
+
+    AUDIO.play_music("menu")
 
     while True:
         skins = Player.list_available_skins()
@@ -352,34 +399,49 @@ def _run_title_menu(
             if event.type == pygame.QUIT:
                 return None
             if event.type == pygame.KEYDOWN:
-                if event.key in (pygame.K_UP, pygame.K_w):
+                if event.key == pygame.K_m:
+                    AUDIO.toggle_mute()
+                elif event.key in (pygame.K_UP, pygame.K_w):
                     cursor = (cursor - 1) % 6
+                    AUDIO.play_sfx("menu_move")
                 elif event.key in (pygame.K_DOWN, pygame.K_s):
                     cursor = (cursor + 1) % 6
+                    AUDIO.play_sfx("menu_move")
                 elif event.key in (pygame.K_LEFT, pygame.K_a):
                     if cursor == 0:
                         diff_idx = (diff_idx - 1) % len(DIFFICULTY_KEYS)
+                        AUDIO.play_sfx("menu_move")
                     elif cursor == 1:
                         og_idx = (og_idx - 1) % len(OG_OPTIONS)
+                        AUDIO.play_sfx("menu_move")
                     elif cursor == 2:
                         mode_idx = (mode_idx - 1) % len(MODE_OPTIONS)
+                        AUDIO.play_sfx("menu_move")
                     elif cursor == 3 and not is_item_test:
                         stage_idx = (stage_idx - 1) % max_stage
+                        AUDIO.play_sfx("menu_move")
                     elif cursor == 4:
                         skin_idx = (skin_idx - 1) % len(skins)
+                        AUDIO.play_sfx("menu_move")
                 elif event.key in (pygame.K_RIGHT, pygame.K_d):
                     if cursor == 0:
                         diff_idx = (diff_idx + 1) % len(DIFFICULTY_KEYS)
+                        AUDIO.play_sfx("menu_move")
                     elif cursor == 1:
                         og_idx = (og_idx + 1) % len(OG_OPTIONS)
+                        AUDIO.play_sfx("menu_move")
                     elif cursor == 2:
                         mode_idx = (mode_idx + 1) % len(MODE_OPTIONS)
+                        AUDIO.play_sfx("menu_move")
                     elif cursor == 3 and not is_item_test:
                         stage_idx = (stage_idx + 1) % max_stage
+                        AUDIO.play_sfx("menu_move")
                     elif cursor == 4:
                         skin_idx = (skin_idx + 1) % len(skins)
+                        AUDIO.play_sfx("menu_move")
                 elif event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_z):
                     if cursor == 5:
+                        AUDIO.play_sfx("menu_confirm")
                         base_rules = DIFFICULTY_PRESETS[DIFFICULTY_KEYS[diff_idx]]
                         if og_idx == 1:
                             rules = apply_og_mode(base_rules, plus=False)
@@ -388,6 +450,7 @@ def _run_title_menu(
                         else:
                             rules = base_rules
                         return rules, selected_mode, stage_idx, skins[skin_idx]
+                    AUDIO.play_sfx("menu_move")
                     if cursor == 0:
                         diff_idx = (diff_idx + 1) % len(DIFFICULTY_KEYS)
                     elif cursor == 1:
@@ -401,8 +464,11 @@ def _run_title_menu(
 
         screen.fill(BACKGROUND_COLOR)
 
-        title_surf = title_font.render("KUROBON'S REVENGE", True, (200, 30, 20))
-        screen.blit(title_surf, title_surf.get_rect(center=(WIDTH // 2, 65)))
+        if logo_surf is not None:
+            screen.blit(logo_surf, logo_surf.get_rect(center=(WIDTH // 2, 65)))
+        else:
+            title_surf = title_font.render("KUROBON'S REVENGE", True, (200, 30, 20))
+            screen.blit(title_surf, title_surf.get_rect(center=(WIDTH // 2, 65)))
 
         diff_label = DIFFICULTY_PRESETS[DIFFICULTY_KEYS[diff_idx]].name
         if is_item_test:
@@ -429,7 +495,7 @@ def _run_title_menu(
             screen.blit(surf, surf.get_rect(center=(WIDTH // 2, 160 + i * 48)))
 
         hint_surf = hint_font.render(
-            "ARROWS: Navigate/Move  |  Z/ENTER: Confirm  |  P: Pause  |  ESC: Menu",
+            "ARROWS: Navigate/Move  |  Z/ENTER: Confirm  |  M: Mute  |  P: Pause  |  ESC: Menu",
             True,
             (150, 150, 165),
         )
@@ -445,6 +511,9 @@ def main() -> None:
     is_fullscreen = False
     screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.RESIZABLE | pygame.SCALED)
     pygame.display.set_caption(TITLE)
+    icon_surf = _load_logo_surface(max_width=128)
+    if icon_surf is not None:
+        pygame.display.set_icon(icon_surf)
     clock = pygame.time.Clock()
 
     Bomb.preload_assets()
@@ -485,6 +554,8 @@ def main() -> None:
             boss_frames=boss_frames,
             boss_passive_frames=boss_passive_frames,
         )
+        _sync_stage_music(level, session, force_restart=True)
+
         player = Player(*level.player_spawn, character=selected_skin, rules=rules)
         bombs: list[Bomb] = []
         powerups: list[PowerUp] = list(initial_powerups)
@@ -529,7 +600,9 @@ def main() -> None:
                     pygame.quit()
                     sys.exit()
                 elif event.type == pygame.KEYDOWN:
-                    if event.key in (pygame.K_p, pygame.K_RETURN, pygame.K_PAUSE):
+                    if event.key == pygame.K_m:
+                        AUDIO.toggle_mute()
+                    elif event.key in (pygame.K_p, pygame.K_RETURN, pygame.K_PAUSE):
                         if player.alive and not player.victory_finished:
                             pause_overlay.toggle()
                     elif event.key == pygame.K_ESCAPE:
@@ -591,11 +664,11 @@ def main() -> None:
                                 elif active_bombs < player.max_bombs and not bomb_here:
                                     bomb = _create_player_bomb(player, col, row, bombs, rules)
                                     bombs.append(bomb)
+                                    AUDIO.play_sfx("bomb_place")
                                     player.idle_ms = 0
                                     last_bomb_tap_ms = now
                                     last_bomb_cell = (col, row)
                         elif event.key == pygame.K_e and level.is_subroom:
-                            # Saída manual da sub-sala (com fade, não depende do marcador)
                             if transition is None:
                                 transition = {"kind": "exit", "start": now, "swapped": False}
                         elif event.key == pygame.K_x and not player.is_busy and player.has_remote:
@@ -608,6 +681,8 @@ def main() -> None:
                                     and not getattr(bomb, "in_flight", False)
                                 ):
                                     bomb.detonate(level, bombs, powerups)
+                                    AUDIO.play_sfx("bomb_explode", cooldown_ms=120)
+                                    bomb._played_explode_sfx = True
                                     break
                         elif (
                             event.key == pygame.K_c
@@ -650,7 +725,6 @@ def main() -> None:
                     player.handle_input(level.grid, bombs, dt_ms=dt_ms, level=level)
                 player.update(dt_ms=dt_ms)
 
-                # --- Entrada na sub-sala: só dispara a transição (fade) ---
                 keys = pygame.key.get_pressed()
                 pressing_up = bool(keys[pygame.K_UP] or keys[pygame.K_w])
                 if not pressing_up:
@@ -671,7 +745,6 @@ def main() -> None:
                             "swapped": False,
                         }
 
-                # Resgate automático do aliado na sub-sala (usando AllyEntity real; efetivado ao passar de fase)
                 if level.is_subroom and active_ally is not None and not active_ally.rescued:
                     parent_stage = (
                         (level._parent_state or {}).get("stage_code", "1-4")
@@ -684,12 +757,10 @@ def main() -> None:
                         level.rescue_saved = True
                         level.cage_broken = True
 
-                # --- Saída da sub-sala: dispara a transição ---
                 if transition is None and level.is_subroom and level.should_exit_subroom(player.rect):
                     print("[SUBROOM] saindo pelo marcador de saída")
                     transition = {"kind": "exit", "start": now, "swapped": False}
 
-                # --- Processa a transição (a troca de sala acontece no meio do fade) ---
                 if transition is not None:
                     t_elapsed = now - transition["start"]
                     if not transition["swapped"] and t_elapsed >= FADE_OUT_MS:
@@ -733,7 +804,7 @@ def main() -> None:
                             active_ally = None
                             session.subroom_banner_text = ""
                             session.subroom_banner_until = 0
-                            door_enter_locked = True  # só reentra depois de soltar o ↑
+                            door_enter_locked = True
 
                     if transition is not None and t_elapsed >= FADE_OUT_MS + FADE_IN_MS:
                         transition = None
@@ -754,9 +825,13 @@ def main() -> None:
                     ):
                         bomb = _create_player_bomb(player, col, row, bombs, rules)
                         bombs.append(bomb)
+                        AUDIO.play_sfx("bomb_place")
 
                 for bomb in bombs:
                     bomb.update(level, bombs, powerups, enemies, dt_ms=dt_ms)
+                    if bomb.exploding and not getattr(bomb, "_played_explode_sfx", False):
+                        bomb._played_explode_sfx = True
+                        AUDIO.play_sfx("bomb_explode", cooldown_ms=120)
                 player.update_bomb_solidity(bombs)
 
                 if not player.is_busy:
@@ -767,7 +842,6 @@ def main() -> None:
 
                 player.check_explosion_collision(bombs)
 
-                # Dentro da sub-sala, inimigos/boss/projéteis da fase pai ficam congelados e inofensivos
                 freeze_actors = time_stopped or level.is_subroom
 
                 for enemy in enemies:
