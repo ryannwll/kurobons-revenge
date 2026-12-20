@@ -16,93 +16,107 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            artifact_name: kurobons-revenge-alpha-1.2-linux
+            artifact_name: kurobons-revenge-linux
             archive_type: tar.gz
+            data_sep: ":"
+            python_cmd: python3
           - os: windows-latest
-            artifact_name: kurobons-revenge-alpha-1.2-windows
+            artifact_name: kurobons-revenge-windows
             archive_type: zip
+            data_sep: ";"
+            python_cmd: python
           - os: macos-latest
-            artifact_name: kurobons-revenge-alpha-1.2-macos
+            artifact_name: kurobons-revenge-macos
             archive_type: zip
+            data_sep: ":"
+            python_cmd: python3
 
     runs-on: ${{ matrix.os }}
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
 
-      - name: Install dependencies (Linux SDL/audio)
-        if: runner.os == 'Linux'
+      - name: Install dependencies
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libsdl2-mixer-2.0-0 libvorbisfile3
-
-      - name: Install Python packages
-        run: |
-          python -m pip install --upgrade pip
-          pip install pygame pyinstaller
-
-      - name: Build executable with PyInstaller (Windows)
-        shell: pwsh
-        if: runner.os == 'Windows'
-        run: |
-          $iconArgs = @()
-          foreach ($candidate in @("assets/sprites/ui/icon.ico", "assets/branding/icon.ico")) {
-            if (Test-Path $candidate) {
-              $iconArgs = @("--icon", $candidate)
-              break
-            }
-          }
-          pyinstaller --noconfirm --onedir --windowed `
-            --name "kurobons-revenge" `
-            @iconArgs `
-            --add-data "assets;assets" `
-            main.py
-
-      - name: Build executable with PyInstaller (Linux/macOS)
-        if: runner.os != 'Windows'
-        run: |
-          ICON_FLAG=""
-          if [ "${{ runner.os }}" = "macOS" ]; then
-            for candidate in "assets/sprites/ui/icon.icns" "assets/branding/icon.icns"; do
-              if [ -f "$candidate" ]; then
-                ICON_FLAG="--icon $candidate"
-                break
-              fi
-            done
-          fi
-          pyinstaller --noconfirm --onedir --windowed \
-            --name "kurobons-revenge" \
-            $ICON_FLAG \
-            --add-data "assets:assets" \
-            main.py
-
-      - name: Package archive (Linux/macOS)
-        if: runner.os != 'Windows'
-        run: |
-          cd dist
-          if [ "${{ matrix.archive_type }}" = "tar.gz" ]; then
-            tar -czf "../${{ matrix.artifact_name }}.tar.gz" kurobons-revenge
+          ${{ matrix.python_cmd }} -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then
+            ${{ matrix.python_cmd }} -m pip install -r requirements.txt
           else
-            zip -r "../${{ matrix.artifact_name }}.zip" kurobons-revenge
+            ${{ matrix.python_cmd }} -m pip install pygame
+          fi
+          ${{ matrix.python_cmd }} -m pip install pyinstaller
+
+      - name: Verify audio assets exist in repo
+        shell: bash
+        run: |
+          test -d assets/audio
+          ls -la assets/audio
+
+      - name: Build with PyInstaller
+        shell: bash
+        run: |
+          SEP="${{ matrix.data_sep }}"
+          ICON_ARG=""
+          if [ -f "assets/sprites/ui/logo_kr.png" ] && [ "${{ runner.os }}" = "Windows" ]; then
+            ICON_ARG=""
+          fi
+          ${{ matrix.python_cmd }} -m PyInstaller \
+            --noconfirm \
+            --clean \
+            --onedir \
+            --windowed \
+            --name "KurobonsRevenge" \
+            --add-data "assets${SEP}assets" \
+            $ICON_ARG \
+            main.py
+
+      - name: Ensure assets directory is present inside dist bundle
+        shell: bash
+        run: |
+          STAGE_DIR="stage_pkg"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR"
+
+          if [ "${{ runner.os }}" = "macOS" ] && [ -d "dist/KurobonsRevenge.app" ]; then
+            cp -R "dist/KurobonsRevenge.app" "$STAGE_DIR/"
+            # Garante copia direta de assets junto ao Resources do .app caso o codigo leia relativo
+            mkdir -p "$STAGE_DIR/KurobonsRevenge.app/Contents/Resources/assets"
+            cp -R "assets/." "$STAGE_DIR/KurobonsRevenge.app/Contents/Resources/assets/"
+            mkdir -p "$STAGE_DIR/KurobonsRevenge.app/Contents/MacOS/assets"
+            cp -R "assets/." "$STAGE_DIR/KurobonsRevenge.app/Contents/MacOS/assets/"
+          else
+            cp -R "dist/KurobonsRevenge/." "$STAGE_DIR/KurobonsRevenge/"
+            mkdir -p "$STAGE_DIR/KurobonsRevenge/assets"
+            cp -R "assets/." "$STAGE_DIR/KurobonsRevenge/assets/"
           fi
 
-      - name: Package archive (Windows)
-        shell: pwsh
-        if: runner.os == 'Windows'
-        run: |
-          Compress-Archive -Path "dist\kurobons-revenge" -DestinationPath "${{ matrix.artifact_name }}.zip" -Force
+          echo "=== Verificando audio no pacote ==="
+          find "$STAGE_DIR" -path "*audio*" | head -n 50
+          test -n "$(find "$STAGE_DIR" -path "*audio*" -type f)"
 
-      - name: Upload build artifact
+      - name: Pack archive
+        shell: bash
+        run: |
+          ARCHIVE_NAME="${{ matrix.artifact_name }}-${{ github.ref_name }}"
+          if [ "${{ matrix.archive_type }}" = "tar.gz" ]; then
+            tar -czf "${ARCHIVE_NAME}.tar.gz" -C stage_pkg .
+          else
+            (cd stage_pkg && zip -qr "../${ARCHIVE_NAME}.zip" .)
+          fi
+          ls -lh "${ARCHIVE_NAME}."*
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}
-          path: ${{ matrix.artifact_name }}.*
+          path: kurobons-revenge-*.*
 
   release:
     needs: build
@@ -113,17 +127,12 @@ jobs:
         with:
           path: artifacts
 
-      - name: Publish GitHub Pre-release
+      - name: List downloaded packages
+        run: find artifacts -type f -ls
+
+      - name: Create or update GitHub Pre-release
         uses: softprops/action-gh-release@v2
         with:
           prerelease: true
-          generate_release_notes: true
-          files: |
-            artifacts/**/*.zip
-            artifacts/**/*.tar.gz
-          body: |
-            ### Kurobon's Revenge — Alpha 1.2
-            - Reset real da OST ao trocar de fase, morrer ou apertar `R`.
-            - Sub-sala mantém a música da fase pai sem corte nem troca indevida.
-            - Logo KR (`assets/sprites/ui/logo_kr.png`) integrado no menu e no ícone da janela.
-            - Builds não assinados (unsigned): no macOS pode exigir `xattr -cr` ou *Abrir mesmo assim* em Privacidade e Segurança; no Windows pode acionar SmartScreen.
+          draft: false
+          files: artifacts/**/*
