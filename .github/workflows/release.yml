@@ -101,7 +101,8 @@ jobs:
           if [ "${{ matrix.archive_type }}" = "tar.gz" ]; then
             tar -czf "${ARCHIVE_NAME}.tar.gz" -C stage_pkg .
           elif [ "${{ runner.os }}" = "Windows" ]; then
-            powershell.exe -NoProfile -Command "Compress-Archive -Path 'stage_pkg\\*' -DestinationPath '${ARCHIVE_NAME}.zip' -Force"
+            # shutil grava os caminhos com "/" (compativel com Android/Linux/macOS)
+            ${{ matrix.python_cmd }} -c "import shutil; shutil.make_archive('${ARCHIVE_NAME}', 'zip', 'stage_pkg')"
           else
             (cd stage_pkg && zip -qr "../${ARCHIVE_NAME}.zip" .)
           fi
